@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home Row</title>
+<meta name="claude:search" content="Home Row is a short typing game for getting used to a different keyboard. Each correct key rows a boat across a lake toward a cabin before the sun sets, then the page shows which keys were missed, which were slow, and which way each hand is drifting. It also has hidden practice for memorizing a password. Illustrated dusk lake scene; a typing tutor or typing test.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Row home before dark: a typing game of five minutes or less for getting used to a different keyboard.">
+<meta name="theme-color" content="#0f3440">
+<meta name="apple-mobile-web-app-title" content="Home Row">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;
+--water:#0f3440;--deep:#0a2630;--line:#3d6671;--ink:#fdf3ec;--soft:#a9c6ca;--done:#86a9af;--boat:#ff6a52;--night:#1d1733;--lamp:#ffe2a0;
+--serif:"Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;
+--mono:ui-monospace,"Cascadia Mono","SF Mono",Menlo,Consolas,"Roboto Mono",monospace}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--water);color:var(--ink);font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;overflow-x:clip}
+h1,h2{font-family:var(--serif);font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+h2{font-size:clamp(32px,5vw,46px)}
+h2:focus{outline:none}
+h3{font-size:17px;margin:0 0 8px}
+p{margin:0}
+#scene{position:relative;height:clamp(250px,46vh,480px)}
+#lake{display:block;width:100%;height:100%}
+#masthead{position:absolute;top:max(22px,env(safe-area-inset-top));left:max(5vw,16px);color:var(--night);max-width:min(400px,66vw)}
+#masthead h1{font-size:clamp(36px,6vw,52px)}
+#masthead p{margin-top:8px;font-size:17px;line-height:1.35}
+main{max-width:1180px;margin:auto;padding:8px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left))}
+@media(min-width:900px){main{padding-inline:40px}}
+@media(max-width:600px){#scene{height:250px}}
+button,input{font:inherit;color:inherit}
+button{min-height:46px;padding:10px 20px;border:2px solid var(--line);border-radius:23px;background:transparent;cursor:pointer}
+button:hover{border-color:var(--soft)}
+button.go{background:var(--boat);border-color:var(--boat);color:#24070a;font-weight:650}
+button.go:hover{background:#ff8571;border-color:#ff8571}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:3px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.field{display:block;width:100%;min-height:46px;padding:9px 14px;font-size:16px;background:var(--deep);border:2px solid var(--line);border-radius:10px}
+.field::placeholder{color:#8fb0b5;opacity:1}
+.soft{color:var(--soft)}
+fieldset{border:0;margin:0;padding:0}
+legend,.lab{display:block;padding:0;margin:0 0 8px;font-weight:650;font-size:17px}
+
+#setup{display:grid;gap:28px 56px}
+@media(min-width:820px){#setup{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}}
+#side{display:grid;gap:24px;align-content:start}
+.opt{display:block;position:relative;cursor:pointer}
+.opt input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opt span{display:block;padding:9px 14px;border:2px solid transparent;border-radius:10px}
+#levels .opt b{display:block;font-weight:600}
+#levels .opt i{display:block;font:14px/1.5 var(--mono);color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opt:hover span{background:#153f4c}
+.opt input:checked+span{background:var(--ink);color:var(--night)}
+#levels .opt input:checked+span i{color:#51465f}
+.opt input:focus-visible+span{outline:3px solid var(--lamp);outline-offset:2px}
+#dist{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--deep);border-radius:12px}
+#dist .opt span{text-align:center;padding:8px 4px;line-height:1.3;height:100%}
+#dist small{display:block;font-size:14px}
+#secretDoor{margin-top:32px;padding-top:24px;border-top:2px solid var(--line);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+#secretDoor p{max-width:60ch}
+
+body.rowing{height:var(--vv,100vh);overflow:hidden;display:flex;flex-direction:column}
+body.rowing #scene{height:34%;flex:none;max-height:340px}
+body.rowing main{flex:1;width:100%;min-height:0;overflow-y:auto;padding-bottom:8px}
+#hud{display:flex;gap:8px 20px;align-items:center;justify-content:space-between;margin-bottom:8px;font-variant-numeric:tabular-nums}
+#hud button{min-height:44px}
+#pane{position:relative;height:calc(3*1.65em);font:clamp(20px,2.5vw,29px)/1.65 var(--mono);overflow:hidden}
+#text{white-space:pre-wrap;overflow-wrap:break-word;transition:transform .2s}
+#text s{text-decoration:none;border-radius:3px}
+#text .d{color:var(--done)}
+#text .c{background:var(--ink);color:var(--night)}
+#text .x{background:#ffc9be;color:#7a0d1c;text-decoration:underline 3px}
+#keys{position:absolute;inset:0;width:100%;height:100%;opacity:0;font-size:16px;border:0;padding:0;resize:none;cursor:text}
+#pause{position:absolute;inset:0;display:grid;place-items:center;background:#0f3440e6;font:600 18px/1.4 system-ui,sans-serif;text-align:center;pointer-events:none}
+#note,#tryNote{min-height:1.6em;margin-top:12px;font-size:17px}
+#caps,#caps2{color:var(--lamp);font-weight:600}
+@media(max-height:420px){#pane{height:calc(2*1.65em)}body.rowing #scene{height:26%}}
+
+#result{display:grid;gap:28px}
+#figs{display:flex;flex-wrap:wrap;gap:12px 48px;margin:0}
+#figs div{display:flex;flex-direction:column-reverse}
+#figs dd{margin:0;font:600 clamp(40px,7vw,60px)/1.05 var(--serif);font-variant-numeric:lining-nums}
+#figs dt{color:var(--soft)}
+.cols{display:grid;gap:32px 56px}
+@media(min-width:820px){.cols{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}}
+#map{display:block;width:100%;height:auto}
+#tips{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.bar{margin-bottom:12px}
+.bar p{display:flex;justify-content:space-between;gap:12px}
+.bar p span{overflow-wrap:anywhere}
+.bar u{display:block;height:12px;border-radius:6px;background:var(--done);margin-top:4px;min-width:6px}
+.bar.me u{background:var(--boat)}
+#secret,#tries,#kept{display:grid;gap:18px;max-width:640px}
+#tries{gap:10px}
+#once{font-family:var(--mono)}
+#again{color:transparent;caret-color:transparent;-webkit-text-fill-color:transparent}
+#again::selection{background:transparent}
+#again::-ms-reveal,#again::-ms-clear{display:none}
+@media(prefers-reduced-motion:reduce){#text{transition:none}}
+</style>
+</head>
+<body>
+<header id="scene">
+  <svg id="lake" aria-hidden="true" preserveAspectRatio="xMidYMax slice"></svg>
+  <div id="masthead"><h1>Home Row</h1><p>New keyboard? Type to row home before the sun goes down.</p></div>
+</header>
+<main>
+  <section id="home">
+    <div id="setup">
+      <fieldset id="levels"><legend>What to type</legend></fieldset>
+      <div id="side">
+        <fieldset><legend>How far to row</legend><div id="dist"></div></fieldset>
+        <div>
+          <label class="lab" for="kb">Which keyboard is this? <span class="soft" style="font-weight:400">(optional)</span></label>
+          <input class="field" id="kb" list="kbs" maxlength="40" placeholder="Work laptop, tablet, split board" autocomplete="off" spellcheck="false">
+          <datalist id="kbs"></datalist>
+          <p id="last" class="soft" style="margin-top:6px"></p>
+        </div>
+        <button class="go" id="start">Start rowing</button>
+      </div>
+    </div>
+    <div id="secretDoor">
+      <div><h3>Learn a password by feel</h3><p class="soft">Enter it once, then type it without seeing it until your fingers know it.</p></div>
+      <button id="toSecret">Practice a password</button>
+    </div>
+  </section>
+
+  <section id="play" hidden>
+    <div id="hud"><span id="left"></span><span id="caps" hidden>Caps Lock is on</span><button id="end">End</button></div>
+    <div id="pane"><div id="text"></div>
+      <textarea id="keys" aria-label="Type the text shown" aria-describedby="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false" data-1p-ignore data-lpignore="true"></textarea>
+      <div id="pause" hidden>Paused. Select the text to keep rowing.</div></div>
+    <p id="note"></p>
+  </section>
+
+  <section id="result" hidden>
+    <div><h2 id="rHead" tabindex="-1"></h2><p id="rSub" style="margin-top:10px;font-size:17px"></p></div>
+    <dl id="figs"></dl>
+    <div class="row" id="next"></div>
+    <div class="cols">
+      <div><h3>Where your fingers landed</h3><svg id="map" viewBox="0 0 750 254" role="img"></svg><p class="soft" id="mapCap" style="margin-top:8px"></p></div>
+      <div><h3>What to adjust</h3><ul id="tips"></ul><h3 style="margin-top:26px">Speed, words per minute</h3><div id="bars"></div></div>
+    </div>
+    <p><button id="forget">Clear saved scores</button></p>
+  </section>
+
+  <section id="secret" hidden>
+    <h2 tabindex="-1" id="sHead">Enter your password</h2>
+    <p>This is the only time it will be on screen, so check that nobody is looking.</p>
+    <div><label class="lab" for="once">Password or secret</label>
+      <input class="field" id="once" type="text" maxlength="200" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false" data-1p-ignore data-lpignore="true" data-bwignore="true">
+      <p id="onceNote" role="status" style="margin-top:6px;color:var(--lamp)"></p></div>
+    <div class="row"><button class="go" id="hide">Hide it and start</button><button class="toHome">Back</button></div>
+    <p class="soft">It stays in this tab's memory, is never saved or sent, and is erased when you finish or leave.</p>
+  </section>
+
+  <section id="tries" hidden>
+    <h2 tabindex="-1" id="tHead" style="font-size:clamp(26px,4vw,36px)"></h2>
+    <label for="again">Type your password, then press Enter. Nothing shows here, not even dots, but each key moves the oars.</label>
+    <input class="field" id="again" type="password" maxlength="250" enterkeyhint="done" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true">
+    <p id="tryNote" role="status"></p><span id="caps2" hidden>Caps Lock is on</span>
+    <div class="row"><button class="go" id="check">Check</button><button id="reenter">I forgot it</button><button class="toHome">Stop and erase</button></div>
+  </section>
+
+  <section id="kept" hidden>
+    <h2 tabindex="-1" id="kHead">Your fingers know it</h2>
+    <p id="kSub" style="font-size:17px"></p>
+    <div class="row"><button class="go" id="another">Practice a password</button><button class="toHome">Back to start</button></div>
+  </section>
+</main>
+<script>
+"use strict";
+{
+/* ---------- Things to type. Plain ASCII only, so every character can be typed. ---------- */
+const SENTENCES=[
+"Please confirm receipt of this message by 5:00 p.m. on Thursday, March 14.",
+"The committee reviewed the proposal and requested two minor revisions.",
+"Restart the router, wait 30 seconds, and then test the connection again.",
+"Each request must include a valid token; otherwise, the server returns a 401 error.",
+"We appreciate your patience while the maintenance window is extended.",
+"The quarterly report is attached, along with a summary of the key findings.",
+"Back up the database before you run the migration script in production.",
+"Employees should submit travel expenses within 15 business days.",
+"The sensor samples temperature every 250 milliseconds and logs the average.",
+"Kindly forward the signed agreement to our legal department for review.",
+"If the checksum does not match, delete the file and download it again.",
+"The warranty covers parts and labor for a period of 24 months.",
+"Version 3.2 fixes a memory leak that affected long-running processes.",
+"Your appointment has been rescheduled to Monday, June 9, at 10:30 a.m.",
+"The function accepts two arguments and returns an array of unique values.",
+"Passengers are requested to keep their belongings with them at all times.",
+"Set the timeout to 60 seconds, then save the configuration and exit.",
+"The board approved the budget by a vote of seven to two.",
+"A firewall rule was blocking port 8080, so the health check kept failing.",
+"Thank you for your inquiry; a specialist will reply within one business day.",
+"Compress the images first, because large files slow the page on mobile networks.",
+"The laboratory requires safety goggles, gloves, and closed-toe shoes.",
+"Open the terminal, navigate to the project folder, and install the packages.",
+"All visitors must sign in at the front desk and wear a visible badge.",
+"The query joins three tables and sorts the results by the date created.",
+"Tighten each bolt to the specified torque, working in a diagonal pattern.",
+"We regret to inform you that the position has already been filled.",
+"The battery charges to 80% in roughly 45 minutes with the supplied adapter.",
+"Encrypt the drive, store the recovery key offline, and label the backup clearly.",
+"The judge adjourned the hearing until both parties could exchange documents.",
+"Press and hold the power button until the indicator light turns blue.",
+"This clause remains in effect unless either party gives written notice.",
+"The compiler reported an unexpected semicolon on line 118 of the file.",
+"Participants were divided into equal groups and observed for six weeks.",
+"Do not expose the device to moisture, extreme heat, or direct sunlight.",
+"The new policy takes effect on January 1 and applies to every department.",
+"Zoom in on the diagram to examine how the valve regulates the flow.",
+"Quality assurance will verify the fix before it is released to customers."];
+const WORDS=("anchor basket bridge bucket candle canvas copper cotton dragon engine fabric falcon flavor forest frozen garden ginger guitar hammer harbor helmet island jacket jigsaw jungle kettle kitten ladder lantern lemon lizard magnet maple marble mixture mirror needle nickel ocean orbit oxygen paddle pepper pickle pocket puzzle quartz quiver rabbit ribbon rocket saddle salmon shadow silver socket spider square stripe sunset tablet thunder ticket timber tunnel turtle umbrella valley velvet violin voyage walnut window winter wizard yellow zigzag zipper banjo blizzard crystal expert fixture galaxy hazelnut jovial knuckle oblique plywood rhythm subway vortex waxwing").split(" ");
+const PHRASES=["quick check-in","at your earliest convenience","half past nine","salt and vinegar","out of the blue","back to square one","seven foggy mornings","a pinch of nutmeg","turn left at the mill","lost in the mail","once in a while","extra large pizza","jump the queue","very next exit","lukewarm coffee","keep it brief","just in case","by the skin of it","zero point five","a box of fuzzy socks"];
+const ALNUM="abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ0123456789",SYM="!@#$%^&*()-_=+[]{};:'\",.<>/?\\";
+const LEVELS=[
+ {n:"Sentences",s:"The committee reviewed the proposal.",f:1},
+ {n:"Words and phrases",s:"lantern quartz half past nine",f:1},
+ {n:"Random letters and numbers",s:"g7Kq2 xR4mb 9tWe3",f:.45},
+ {n:"Random symbols too",s:"p$8K& m{2Q} =vT7!",f:.38}];
+const DIST=[{n:"Short",s:"about 1 min",c:190,t:180},{n:"Medium",s:"2 to 3 min",c:460,t:240},{n:"Long",s:"up to 5 min",c:850,t:300}];
+const GOAL=5;
+
+const $=i=>document.getElementById(i),esc=s=>s.replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
+const rnd=n=>Math.floor(Math.random()*n),pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const still=matchMedia("(prefers-reduced-motion: reduce)");
+const median=a=>{const b=[...a].sort((x,y)=>x-y);return b.length?b[b.length>>1]:0};
+/* Phones and tablets may swap in curly quotes and long dashes. */
+const plain=s=>s.normalize("NFC").replace(/[\u2018\u2019]/g,"'").replace(/[\u201c\u201d]/g,'"').replace(/[\u2013\u2014]/g,"-").replace(/\u2026/g,"...").replace(/\u00a0/g," ");
+const bags={};
+const draw=(k,a)=>{if(!bags[k]?.length)bags[k]=shuffle(a);return bags[k].pop()};
+
+/* ---------- Saved scores (never secrets) ---------- */
+const KEY="home-row:v1";
+let store={kb:"",dist:1,log:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.log))store={kb:String(s.kb||""),dist:[0,1,2].includes(s.dist)?s.dist:1,log:s.log.filter(e=>e&&typeof e.k==="string"&&e.w>0)}}catch{}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(store))}catch{}};
+
+/* ---------- Keyboard geometry, by physical key ---------- */
+const GEO={},CHAR={},LABEL={},SHIFTED={};
+[["Backquote Digit1 Digit2 Digit3 Digit4 Digit5 Digit6 Digit7 Digit8 Digit9 Digit0 Minus Equal","`1234567890-=","~!@#$%^&*()_+",0],
+ ["KeyQ KeyW KeyE KeyR KeyT KeyY KeyU KeyI KeyO KeyP BracketLeft BracketRight Backslash","qwertyuiop[]\\","QWERTYUIOP{}|",1.5],
+ ["KeyA KeyS KeyD KeyF KeyG KeyH KeyJ KeyK KeyL Semicolon Quote","asdfghjkl;'",'ASDFGHJKL:"',1.75],
+ ["KeyZ KeyX KeyC KeyV KeyB KeyN KeyM Comma Period Slash","zxcvbnm,./","ZXCVBNM<>?",2.25]
+].forEach(([c,a,b,x],y)=>c.split(" ").forEach((k,i)=>{GEO[k]={x:x+i,y,left:i<(y===0?6:5)};LABEL[k]=a[i];SHIFTED[k]=b[i];CHAR[a[i]]=k;CHAR[b[i]]=k}));
+const seen={};let hardware=false,foreign=false;
+/* Learn the real layout (AZERTY, Dvorak...) from the keys as they are pressed. */
+const learn=e=>{
+  if(!GEO[e.code]||e.key.length!==1||e.ctrlKey||e.metaKey||e.altKey)return;
+  hardware=true;const us=e.shiftKey?SHIFTED[e.code]:LABEL[e.code],lo=e.key.toLowerCase();
+  if(us.toLowerCase()!==lo)foreign=true;
+  seen[e.key]=e.code;if(lo!==lo.toUpperCase()){seen[lo]=seen[lo.toUpperCase()]=e.code}
+};
+const codeOf=c=>seen[c]||(foreign||(!hardware&&!/[a-z]/i.test(c))?null:CHAR[c]||null);
+const name=c=>c===" "?"space":/[A-Z]/.test(c)?"capital "+c:c;
+
+/* What kind of miss was it? */
+const judge=(want,got,prev,next)=>{
+  const a=codeOf(want),b=codeOf(got);
+  if(want.toLowerCase()===got.toLowerCase()||(a&&a===b))
+    return{k:"shift",t:/[A-Z]/.test(want)||SHIFTED[a]===want?`${name(want)} needs Shift.`:`${name(want)} doesn't need Shift.`};
+  if(got===next)return{k:"skip",t:`${name(want)} didn't register.`};
+  if(got===prev)return{k:"twice",t:`${name(got)} came through twice.`};
+  if(a&&b){
+    const dx=GEO[b].x-GEO[a].x,dy=GEO[b].y-GEO[a].y;
+    if(dy===0&&Math.abs(dx)===1||Math.abs(dy)===1&&Math.abs(dx)<=.8)
+      return{k:"near",dx,dy,left:GEO[a].left,t:`Wanted ${name(want)}, hit ${name(got)}: ${dy?"one row too "+(dy<0?"high":"low"):"one key too far "+(dx<0?"left":"right")}.`};
+  }
+  return{k:"other",t:`Wanted ${name(want)}, hit ${name(got)}.`};
+};
+
+/* ---------- Text builders ---------- */
+const group=(set,n)=>Array.from({length:n},()=>set[rnd(set.length)]).join("");
+const build=(lv,len)=>{
+  const o=[];let n=0;
+  while(n<len){
+    const s=lv===0?draw("s",SENTENCES):lv===1?(rnd(4)?draw("w",WORDS):draw("p",PHRASES))
+      :lv===2?group(ALNUM,4+rnd(2)):shuffle(group(ALNUM,3)+group(SYM,2)).join("");
+    o.push(s);n+=s.length+1}
+  return o.join(" ")};
+const buildDrill=weak=>{
+  const o=[];let n=0,i=0;
+  while(n<170){
+    const c=weak[i++%weak.length],m=WORDS.filter(w=>w.includes(c)&&!o.slice(-4).includes(w));
+    const s=m.length?pick(m):c===" "?group("asdfjkl",2)+" "+group("asdfjkl",2):shuffle(c+c+group("aeionrst",2)).join("");
+    o.push(s);n+=s.length+1}
+  return o.join(" ")};
+
+/* ---------- The lake ---------- */
+const svg=$("lake");let W=1200;const HZ=250;
+const boat={x:0,to:0,ph:0,phTo:0,sky:0,skyTo:0};
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>{a=hex(a);b=hex(b);return"#"+a.map((v,i)=>Math.round(v+(b[i]-v)*t).toString(16).padStart(2,"0")).join("")};
+const ramp=(p,s)=>{for(let i=1;i<s.length;i++)if(p<=s[i][0])return mix(s[i-1][1],s[i][1],(p-s[i-1][0])/(s[i][0]-s[i-1][0]));return s[s.length-1][1]};
+/* A pine: three drooping tiers, one shaded side. */
+const pine=(x,y,h,c,d)=>{
+  const tier=(t,b,w)=>`M${x} ${y-h*t}Q${x+w*.35} ${y-h*(b+.1)} ${x+w} ${y-h*b}Q${x} ${y-h*(b-.05)} ${x-w} ${y-h*b}Q${x-w*.35} ${y-h*(b+.1)} ${x} ${y-h*t}z`;
+  const side=(t,b,w)=>`M${x} ${y-h*t}Q${x+w*.35} ${y-h*(b+.1)} ${x+w} ${y-h*b}Q${x+w*.5} ${y-h*(b-.025)} ${x} ${y-h*(b-.025)}z`;
+  const T=[[.7,.08,h*.3],[.86,.32,h*.24],[1,.56,h*.17]];
+  return`<path fill="${d}" d="M${x-h*.03} ${y-h*.12}h${h*.06}v${h*.14}h-${h*.06}z"/>`+T.map(t=>`<path fill="${c}" d="${tier(...t)}"/><path fill="${d}" d="${side(...t)}"/>`).join("")};
+const paintScene=()=>{
+  const r=$("scene").getBoundingClientRect();if(!r.height)return;
+  W=Math.max(560,Math.round(420*r.width/r.height));svg.setAttribute("viewBox",`0 0 ${W} 420`);
+  const k=W/1200,X=v=>(v*k).toFixed(1),c=W-150;let stars="",ripples="";
+  for(let i=0;i<46;i++)stars+=`<circle cx="${(i*197.3)%W}" cy="${(i*71.7)%170+6}" r="${i%5?1.1:1.9}"/>`;
+  for(let i=0;i<26;i++){const y=268+(i*47)%130;ripples+=`<rect x="${(i*211)%W}" y="${y}" width="${30+(i*37)%70}" height="${y>330?3:2}" rx="1.5"/>`}
+  svg.innerHTML=`<defs><linearGradient id="gs" x2="0" y2="1"><stop id="s0"/><stop id="s1" offset="1"/></linearGradient>
+<linearGradient id="gw" x2="0" y2="1"><stop id="w0"/><stop offset=".92" stop-color="#0f3440"/></linearGradient>
+<radialGradient id="gl"><stop stop-color="#fff0c2" stop-opacity=".75"/><stop offset="1" stop-color="#fff0c2" stop-opacity="0"/></radialGradient></defs>
+<rect width="${W}" height="${HZ+2}" fill="url(#gs)"/><g id="stars" fill="#fff">${stars}</g>
+<g id="sun"><circle r="92" fill="url(#gl)"/><circle r="37" fill="#fff3d6"/></g>
+<path id="m1" d="M0 ${HZ}V178Q${X(90)} 132 ${X(170)} 168T${X(330)} 160Q${X(400)} 106 ${X(480)} 158T${X(690)} 176Q${X(800)} 116 ${X(890)} 156T${X(1060)} 138Q${X(1130)} 122 ${W} 150V${HZ}z"/>
+<path id="m2" d="M0 ${HZ}V206Q${X(120)} 176 ${X(260)} 210T${X(520)} 214Q${X(640)} 190 ${X(760)} 218T${X(980)} 196T${W} 188V${HZ}z"/>
+<rect y="${HZ}" width="${W}" height="171" fill="url(#gw)"/>
+<g id="glint" fill="#fff3d6">${[70,96,58,80,40,52,26].map((w,i)=>`<rect x="${-w/2+(i%2?7:-6)}" y="${HZ+7+i*13}" width="${w}" height="4" rx="2"/>`).join("")}</g>
+<g fill="#fff" opacity=".13">${ripples}</g>
+<g>${pine(c-104,268,118,"#2f4a5c","#24384c")}${pine(c+96,272,172,"#2f4a5c","#24384c")}${pine(c+138,280,128,"#26405a","#1c2f46")}${pine(c-76,272,84,"#26405a","#1c2f46")}
+<path fill="#33405a" d="M${c-190} 284Q${c-120} 256 ${c-40} 258T${W} 246V318Q${c+20} 312 ${c-60} 300T${c-190} 284z"/>
+<path fill="#222c45" d="M${c-150} 291Q${c-40} 288 ${W} 286V318Q${c+20} 312 ${c-60} 300T${c-150} 291z"/>
+<path fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".35" d="M${c+37} 156q-14-14 0-28t-2-32"/>
+<rect x="${c+28}" y="162" width="17" height="38" fill="#3b2333"/>
+<path fill="#9a544a" d="M${c-50} 206h104v62h-104z"/><path fill="#733a42" d="M${c+22} 206h32v62h-32z"/>
+<path stroke="#5d2c3a" stroke-width="2" d="M${c-50} 221h104M${c-50} 236h104M${c-50} 251h104"/>
+<path fill="#35233f" d="M${c-66} 210L${c-38} 168H${c+44}L${c+70} 210z"/><path fill="#5f4765" d="M${c-66} 210L${c-38} 168H${c+44}l3 5H${c-34}L${c-57} 210z"/>
+<rect x="${c+29}" y="226" width="20" height="42" fill="#35233f"/><g id="win"><rect x="${c-38}" y="222" width="22" height="22"/><rect x="${c-7}" y="222" width="22" height="22"/></g>
+<path stroke="#35233f" stroke-width="2.5" d="M${c-27} 222v22m-11-11h22M${c+4} 222v22m-11-11h22"/>
+<circle id="glow" cx="${c-178}" cy="246" r="46" fill="url(#gl)"/>
+<path stroke="#2a1b30" stroke-width="5" d="M${c-178} 248v70M${c-130} 288v34M${c-84} 288v30"/><path fill="#8d696a" d="M${c-190} 284h150v9h-150z"/><path fill="#4d3645" d="M${c-190} 293h150v5h-150z"/>
+<circle id="lamp" cx="${c-178}" cy="246" r="6"/></g>
+<g id="boat"><ellipse cy="33" rx="88" ry="6" fill="#071d26" opacity=".5"/><path id="wake" stroke="#fff" stroke-width="3" stroke-linecap="round" d="M-96 33h-34M-104 41h-58"/>
+<path id="leg" fill="none" stroke="#26314f" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+<path id="torso" stroke="#f6e7d8" stroke-width="25" stroke-linecap="round"/><path id="shade" stroke="#d3b7b0" stroke-width="7" stroke-linecap="round"/>
+<g id="head"><circle r="12" fill="#c98a6b"/><path fill="#26314f" d="M-13-3Q-12-16 1-16T14-2z"/><circle cy="-17" cx="1" r="4" fill="#ff6a52"/></g>
+<path fill="#ff6a52" d="M-88-5Q-40 6 0 6T90-14Q84 18 58 33H-60Q-82 22-88-5z"/><path fill="#b93a3c" d="M-82 12Q0 24 81 8Q74 24 58 33H-60Q-76 25-82 12z"/><path fill="none" stroke="#ffe3d3" stroke-width="5" stroke-linecap="round" d="M-87-5Q-40 6 0 6T89-14"/>
+<path id="oar" stroke="#f0cf9e" stroke-width="5" stroke-linecap="round"/><path id="blade" stroke="#fdf3ec" stroke-width="11" stroke-linecap="round"/><path id="arm" stroke="#e9d3c4" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle id="hand" r="5.5" fill="#c98a6b"/>
+<path id="dip" fill="none" stroke="#fff" stroke-width="3" opacity=".6"/></g>
+<g stroke="#0a2630" stroke-width="4" fill="none" stroke-linecap="round"><path d="M14 424Q22 360 12 318M34 424Q34 372 50 338M56 424Q60 388 78 366M-2 424Q4 380-6 350"/><path stroke="#3b2333" stroke-width="10" d="M12 322l-2-24M50 342l7-20"/></g>`;
+  refresh()};
+const set=(i,a)=>{for(const k in a)$(i).setAttribute(k,a[k])};
+const refresh=()=>{
+  const p=boat.sky,low=ramp(p,[[0,"#ffd9ad"],[.45,"#ff9f7c"],[.8,"#c65f74"],[1,"#4a3a66"]]),
+    top=ramp(p,[[0,"#8fc9d4"],[.45,"#a98bb4"],[.8,"#473a70"],[1,"#191b3d"]]);
+  set("s0",{"stop-color":top});set("s1",{"stop-color":low});set("w0",{"stop-color":mix(low,"#0f3440",.35)});
+  set("m1",{fill:mix(low,"#4b4a7c",.55)});set("m2",{fill:mix(low,"#2f3560",.78)});
+  set("stars",{opacity:Math.max(0,(p-.7)/.3)});
+  const sx=W*(W<800?.66:.56);set("sun",{transform:`translate(${sx} ${84+p*215})`});set("glint",{transform:`translate(${sx} 0)`,opacity:.6*Math.max(0,1-p*1.15)});
+  const lit=Math.min(1,.25+p*1.2);set("win",{fill:mix("#6f5a66","#ffe2a0",lit)});set("lamp",{fill:mix("#8c7a78","#fff0c2",lit)});set("glow",{opacity:Math.max(0,Math.min(1,p*1.2-.15))});
+  /* The rower sits facing back, as rowers do; the drive pulls the blade from bow to stern. */
+  const a=110,b=Math.max(a+60,W-430),s=Math.cos(boat.ph),d=Math.sin(boat.ph);
+  set("boat",{transform:`translate(${a+(b-a)*boat.x} ${322+d*1.5})`});
+  const lx=-14,ly=-2,bx=lx+s*46,by=ly+33+d*13,hx=lx-s*18,hy=ly-21-d*5,qx=30-s*13,qy=-48;
+  set("oar",{d:`M${hx} ${hy}L${bx} ${by}`});set("blade",{d:`M${lx+s*34} ${ly+(by-ly)*.74}L${bx} ${by}`});
+  set("torso",{d:`M28-8L${qx} ${qy+8}`});set("shade",{d:`M36-8L${qx+9} ${qy+10}`});set("head",{transform:`translate(${qx-4} ${qy-15})`});
+  set("leg",{d:`M28-4L${4-s*3}-17L-26 0`});
+  set("arm",{d:`M${qx-2} ${qy+8}L${(qx+hx)/2+5} ${(qy+hy)/2+12}L${hx} ${hy}`});set("hand",{cx:hx,cy:hy});
+  set("dip",{d:d>.15?`M${bx-15} 38q15-9 30 0`:""});set("wake",{opacity:Math.min(.45,Math.abs(boat.phTo-boat.ph)*.25)})};
+
+/* ---------- Screens ---------- */
+const VIEWS=["home","play","result","secret","tries","kept"];
+const show=(v,focus)=>{
+  VIEWS.forEach(x=>$(x).hidden=x!==v);
+  document.body.classList.toggle("rowing",v==="play"||v==="tries");$("masthead").hidden=v!=="home";
+  paintScene();scrollTo(0,0);if(focus)$(focus).focus({preventScroll:true})};
+const fit=()=>{const v=window.visualViewport;document.documentElement.style.setProperty("--vv",(v?v.height*v.scale:innerHeight)+"px");if(document.body.classList.contains("rowing"))scrollTo(0,0);paintScene();if(run)follow()};
+
+/* ---------- A crossing ---------- */
+let run=null,level=0;
+const keys=$("keys");
+const begin=o=>{
+  run={...o,ok:0,val:"",wrong:0,clock:0,live:false,paused:false,miss:[],reach:{},at:[0],last:0,clean:false};
+  $("text").innerHTML=[...o.text].map(c=>`<s>${esc(c)}</s>`).join("");run.el=$("text").children;run.el[0].className="c";
+  keys.value="";$("note").textContent=o.hello||"Start typing when you're ready. The clock waits for you.";$("pause").hidden=true;$("caps").hidden=true;
+  $("end").textContent=o.kind==="gap"?"Stop and erase":"End";
+  if(o.kind!=="gap")Object.assign(boat,{x:0,to:0,sky:0,skyTo:0});
+  show("play","keys");hud();follow()};
+const startRow=()=>{const d=DIST[store.dist];begin({kind:"row",text:build(level,d.c*LEVELS[level].f),limit:d.t})};
+const hud=()=>{
+  if(run.kind==="gap"){$("left").textContent="A sentence first";return}
+  const s=Math.max(0,Math.ceil(run.limit-run.clock));$("left").textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,"0")} of daylight left`};
+const follow=()=>{const e=run.el[Math.min(run.ok,run.text.length-1)],h=parseFloat(getComputedStyle($("pane")).lineHeight);
+  $("text").style.transform=`translateY(${-Math.max(0,Math.round(e.offsetTop/h)-1)*h}px)`};
+const paint=(from,to)=>{for(let i=Math.max(0,from);i<=to&&i<run.el.length;i++){
+  const c=i<run.ok?"d":i<run.ok+run.wrong?"x":i===run.ok+run.wrong?"c":"";if(run.el[i].className!==c)run.el[i].className=c}};
+/* Works from the field's whole value, not key events, so on-screen keyboards behave too. */
+keys.addEventListener("input",()=>{
+  if(!run)return;
+  let v=plain(keys.value).replace(/[\r\n]/g,"");const T=run.text,was=run.val;
+  let ok=0;while(ok<v.length&&ok<T.length&&v[ok]===T[ok])ok++;
+  if(v.length-ok>8)v=v.slice(0,ok+8);
+  if(v!==keys.value)keys.value=v;
+  if(v===was)return;
+  if(!run.live){run.live=true;$("note").textContent=""}
+  const now=run.clock,one=v.length===was.length+1,oldOk=run.ok,oldEnd=run.ok+run.wrong,wrong=v.length-ok;
+  if(one&&!run.wrong){
+    if(wrong===1){
+      const j=judge(T[ok],v[ok],T[ok-1],T[ok+1]);run.miss.push({want:T[ok],got:v[ok],...j});run.clean=false;
+      $("note").textContent=j.t+" Backspace and try again."}
+    else{
+      const g=now-run.last;if(run.clean&&g>0&&g<2.5)(run.reach[T[ok-1].toLowerCase()]??=[]).push(g);
+      run.clean=true}}
+  else run.clean=false;
+  if(!wrong&&run.wrong)$("note").textContent="";
+  if(ok>oldOk){for(let i=run.at.length;i<=ok;i++)run.at[i]=now;boat.phTo+=(ok-oldOk)*.85}
+  run.last=now;run.ok=ok;run.wrong=wrong;run.val=v;
+  paint(Math.min(ok,oldOk)-1,Math.max(ok+wrong,oldEnd)+1);follow();
+  if(run.kind!=="gap")boat.to=ok/T.length;
+  if(ok===T.length)finish(true)});
+keys.addEventListener("paste",e=>e.preventDefault());keys.addEventListener("drop",e=>e.preventDefault());
+const caretEnd=()=>{const n=keys.value.length;if(keys.selectionStart!==n||keys.selectionEnd!==n)keys.setSelectionRange(n,n)};
+["click","focus","select","keyup"].forEach(t=>keys.addEventListener(t,caretEnd));
+keys.addEventListener("keydown",e=>{
+  if(e.key==="Enter"||/^(Arrow|Home|End|Page)/.test(e.key))e.preventDefault();
+  learn(e);$("caps").hidden=!e.getModifierState?.("CapsLock")});
+keys.addEventListener("blur",()=>{if(run?.live){run.paused=true;run.clean=false;$("pause").hidden=false}});
+keys.addEventListener("focus",()=>{if(run){run.paused=false;$("pause").hidden=true}});
+
+let prev=performance.now();
+const tick=now=>{
+  const dt=Math.max(0,Math.min(.25,(now-prev)/1000));prev=now;
+  if(run?.live&&!run.paused){
+    run.clock+=dt;
+    if(run.kind!=="gap"){boat.skyTo=Math.min(1,run.clock/run.limit);hud();if(run.clock>=run.limit)finish(false)}}
+  const q=still.matches?1:1-Math.exp(-dt*5),b=boat;
+  if(Math.abs(b.to-b.x)+Math.abs(b.phTo-b.ph)+Math.abs(b.skyTo-b.sky)>.0004){b.x+=(b.to-b.x)*q;b.ph+=(b.phTo-b.ph)*q;b.sky+=(b.skyTo-b.sky)*q;refresh()}
+  requestAnimationFrame(tick)};
+
+/* ---------- Results ---------- */
+let weak=[];
+const finish=home=>{
+  const r=run;run=null;keys.value="";keys.blur();
+  if(r.kind==="gap"){if(secret)nextTry("Now the password again, from memory.");else goHome();return}
+  if(r.ok<15&&!home){goHome();return}
+  const speed=(a,b)=>r.at[b]>r.at[a]?(b-a)/5/((r.at[b]-r.at[a])/60):0,wpm=Math.round(home?speed(0,r.ok):r.ok/5/(Math.max(1,r.clock)/60)),n=r.miss.length,acc=Math.floor(100*r.ok/(r.ok+n));
+  const pct=Math.round(100*r.ok/r.text.length),q=Math.floor(r.ok/4),first=Math.round(speed(0,q)),lastQ=Math.round(speed(r.ok-q,r.ok));
+  const s=Math.round(r.clock);
+  $("rHead").textContent=home?"Home before dark":r.clock>=r.limit?"The sun beat you this time":"Back to shore";
+  $("rSub").textContent=home?(r.kind==="drill"?"Those keys have had a proper workout.":acc>=95?"You're landing on the right keys.":"You made it. Slowing down a little will bring the misses down."):`You got ${pct}% of the way across.`;
+  $("figs").innerHTML=[["words per minute",wpm],["accuracy",acc+"%"],["time",Math.floor(s/60)+":"+String(s%60).padStart(2,"0")]].map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join("");
+  /* misses and slow keys */
+  const cnt={};r.miss.forEach(m=>{const c=m.want.toLowerCase();cnt[c]=(cnt[c]||0)+1});
+  const all=median(Object.values(r.reach).flat()),slow=Object.entries(r.reach).filter(([,a])=>a.length>1&&median(a)>all*1.55).sort((a,b)=>median(b[1])-median(a[1])).slice(0,5).map(e=>e[0]);
+  const missed=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]);weak=[...new Set([...missed.slice(0,5),...slow])].slice(0,7);
+  /* advice */
+  const tips=[],say=a=>a.map(c=>`<b>${esc(name(c))}</b>`).join(" &nbsp;");
+  for(const left of[true,false]){
+    const m=r.miss.filter(x=>x.k==="near"&&x.left===left);if(m.length<3)continue;
+    const dx=m.reduce((t,x)=>t+(x.dy?0:x.dx),0)/m.length,dy=m.reduce((t,x)=>t+x.dy,0)/m.length,h=left?"left":"right";
+    if(Math.abs(dx)>=.5)tips.push(`Your ${h} hand is landing too far ${dx<0?"left":"right"}. Move it slightly ${dx<0?"right":"left"}.`);
+    if(Math.abs(dy)>=.5)tips.push(`Your ${h} hand is landing too ${dy<0?"high":"low"}. ${dy<0?"Bring it toward you":"Move it away from you"} a little.`)}
+  const num=k=>r.miss.filter(m=>m.k===k).length;
+  if(num("skip")>1)tips.push(`${num("skip")} keys didn't register. This keyboard may need a fuller press.`);
+  if(num("twice")>1)tips.push(`${num("twice")} characters came through twice. Try a lighter, quicker touch.`);
+  if(num("shift")>1)tips.push(`Shift was off ${num("shift")} times. Find both Shift keys before your next row.`);
+  if(missed.length)tips.push("Missed most: "+say(missed.slice(0,4)));
+  if(slow.length)tips.push("Slowest to find: "+say(slow.slice(0,4)));
+  if(!tips.length)tips.push("Nothing stands out. Your hands are in the right place.");
+  $("tips").innerHTML=tips.map(t=>`<li>${t}</li>`).join("");
+  /* keyboard map */
+  const at=c=>c===" "?"Space":codeOf(c),byKey={},slowKey={};
+  for(const c in cnt){const k=at(c);if(k)byKey[k]=(byKey[k]||0)+cnt[c]}slow.forEach(c=>{const k=at(c);if(k)slowKey[k]=1});
+  const learned={};for(const c in seen)if(c===c.toLowerCase()&&!learned[seen[c]])learned[seen[c]]=c;
+  const cap=(k,x,y,w,l)=>{const m=byKey[k],z=slowKey[k],ww=w*50-5;return`<g transform="translate(${x*50+2} ${y*50+2})"><rect width="${ww}" height="45" rx="8" fill="${m?"#ff6a52":z?"#fdf3ec":"#1a4553"}"/><text x="${m?9:ww/2}" y="29" text-anchor="${m?"start":"middle"}" font-size="19" fill="${m?"#24070a":z?"#1d1733":"#a9c6ca"}">${esc(l)}</text>${m?`<text x="${ww-7}" y="17" text-anchor="end" font-size="15" font-weight="700" fill="#24070a">${m}</text>`:""}</g>`};
+  $("map").innerHTML=`<g font-family="system-ui,sans-serif">${Object.keys(GEO).map(k=>cap(k,GEO[k].x,GEO[k].y,k==="Backslash"?1.5:1,(foreign?learned[k]||"":LABEL[k]).toUpperCase())).join("")}${cap("Space",4,4,6,"space")}</g>`;
+  $("map").setAttribute("aria-label",missed.length||slow.length?`Missed: ${missed.map(c=>name(c)+" "+cnt[c]).join(", ")||"none"}. Slow: ${slow.map(name).join(", ")||"none"}.`:"No missed or slow keys.");
+  $("mapCap").textContent=[missed.length&&"Red keys were missed, with the number of times.",slow.length&&"White keys were slow to find."].filter(Boolean).join(" ")||"No misses and no slow keys this time.";
+  /* speeds */
+  const kb=store.kb||"This keyboard",bars=[];
+  if(r.ok>=80&&first&&lastQ)bars.push([kb+", first quarter",first,1],[kb+", last quarter",lastQ,1]);else bars.push([kb,wpm,1]);
+  if(r.kind==="row"){
+    const others=new Map;store.log.filter(e=>e.l===level).forEach(e=>{others.delete(e.k);others.set(e.k,e.w)});
+    const mine=others.get(store.kb);if(mine)bars.push([kb+", last time",mine]);others.delete(store.kb);
+    [...others].slice(-4).forEach(([k,w])=>bars.push([(k||"Unnamed keyboard")+", last time",w]));
+    if(wpm){store.log.push({k:store.kb,l:level,w:wpm,a:acc});store.log=store.log.slice(-200);save()}}
+  const top=Math.max(1,...bars.map(b=>b[1]));
+  $("bars").innerHTML=bars.map(([l,w,me])=>`<div class="bar${me?" me":""}"><p><span>${esc(l)}</span><b>${w}</b></p><u style="width:${100*w/top}%"></u></div>`).join("");
+  /* what next */
+  const B=[];
+  if(home&&acc>=95&&level<3&&r.kind==="row")B.push(["Try "+LEVELS[level+1].n.toLowerCase(),()=>{level++;startRow()}]);
+  if(weak.length)B.push(["Practice these keys",()=>begin({kind:"drill",text:buildDrill(weak),limit:180})]);
+  B.push(["Row again",startRow],["Back to start",goHome]);
+  $("next").replaceChildren(...B.map(([t,f],i)=>{const b=document.createElement("button");b.textContent=t;if(!i)b.className="go";b.onclick=f;return b}));
+  $("forget").hidden=!store.log.length;$("forget").disabled=false;$("forget").textContent="Clear saved scores";
+  show("result","rHead")};
+
+/* ---------- Secrets: held in memory only, never stored ---------- */
+let secret="",hits=0,tries=0,times=[],t0=0,gapFor=0,spaceOk=false;
+const wipe=()=>{secret="";hits=tries=t0=gapFor=0;times=[];spaceOk=false;$("once").value="";$("again").value="";$("onceNote").textContent="";$("tryNote").textContent=""};
+const goHome=()=>{run=null;wipe();keys.value="";Object.assign(boat,{to:0,x:0,skyTo:0,sky:0});drawHome();show("home","start")};
+const toSecret=()=>{run=null;wipe();Object.assign(boat,{to:0,x:0,skyTo:.45,sky:.45});show("secret","once")};
+const nextTry=msg=>{
+  $("tHead").textContent=hits?`${GOAL-hits} more to get home`:`Get it right ${GOAL} times to row home`;
+  $("again").value="";t0=0;$("tryNote").textContent=msg;show("tries","again")};
+const hide=()=>{
+  const v=plain($("once").value);
+  if(!v){$("onceNote").textContent="Enter something to practice first.";$("once").focus();return}
+  if(v!==v.trim()&&!spaceOk){spaceOk=true;$("onceNote").textContent="This starts or ends with a space. Remove it, or press the button again if you meant it.";$("once").focus();return}
+  wipe();secret=v;nextTry("")};
+$("hide").onclick=hide;
+$("once").onkeydown=e=>{if(e.key==="Enter"&&!e.repeat){e.preventDefault();hide()}};
+$("once").oninput=()=>{$("onceNote").textContent="";spaceOk=false};
+$("again").oninput=()=>{if(!t0)t0=performance.now();$("tryNote").textContent="";boat.phTo+=.85};
+$("again").onpaste=e=>e.preventDefault();
+$("again").onkeydown=e=>{$("caps2").hidden=!e.getModifierState?.("CapsLock");if(e.key==="Enter"){e.preventDefault();if(!e.repeat)check()}};
+const check=()=>{
+  const v=plain($("again").value),sec=(performance.now()-t0)/1000;$("again").value="";
+  if(!v){$("tryNote").textContent="Type it first, then press Enter.";$("again").focus();return}
+  tries++;
+  if(v===secret){
+    hits++;times.push(sec);boat.to=hits/GOAL;boat.phTo+=6;boat.skyTo=.45+.5*hits/GOAL;
+    if(hits>=GOAL){
+      const m=tries-times.length;
+      $("kSub").textContent=`${times.length} correct, ${m?m+(m===1?" miss":" misses"):"no misses"}. The first took ${times[0].toFixed(1)} seconds and the last took ${times[times.length-1].toFixed(1)}. The password has been erased from this page. Try it again tomorrow to make it stick.`;
+      wipe();show("kept","kHead");return}
+    /* From the third hit on, a sentence comes between tries, so it takes recall and not echo. */
+    if(hits>=3&&gapFor<hits){gapFor=hits;begin({kind:"gap",text:draw("s",SENTENCES),hello:"Correct. Type this first, then the password from memory."});return}
+    nextTry(`Correct, in ${sec.toFixed(1)} seconds.`)}
+  else{
+    let i=0;while(i<v.length&&v[i]===secret[i])i++;
+    hits=Math.max(0,hits-1);boat.to=hits/GOAL;
+    nextTry(i===v.length?"Not quite. It was right, but it stopped too soon.":i===secret.length?"Not quite. It was right, with extra at the end.":i?`Not quite. Right for the first ${i}, then it slipped.`:"Not quite. The first character was off.")}};
+$("check").onclick=check;$("reenter").onclick=toSecret;$("another").onclick=toSecret;$("toSecret").onclick=toSecret;
+document.querySelectorAll(".toHome").forEach(b=>b.onclick=goHome);
+addEventListener("pagehide",()=>{if(secret||$("once").value)goHome()});
+
+/* ---------- Start screen ---------- */
+$("levels").insertAdjacentHTML("beforeend",LEVELS.map((l,i)=>`<label class="opt"><input type="radio" name="lv" id="lv${i}" value="${i}"><span><b>${l.n}</b><i>${esc(l.s)}</i></span></label>`).join(""));
+$("dist").innerHTML=DIST.map((d,i)=>`<label class="opt"><input type="radio" name="ds" id="ds${i}" value="${i}"><span>${d.n}<small>${d.s}</small></span></label>`).join("");
+const lastLine=()=>{const e=store.kb&&store.log.filter(x=>x.k===store.kb&&x.l===level).pop();$("last").textContent=e?`Last time here: ${e.w} words per minute.`:""};
+const drawHome=()=>{
+  $("lv"+level).checked=true;$("ds"+store.dist).checked=true;$("kb").value=store.kb;
+  $("kbs").innerHTML=[...new Set(store.log.map(e=>e.k).filter(Boolean))].map(k=>`<option value="${esc(k)}">`).join("");lastLine()};
+$("levels").onchange=e=>{level=+e.target.value;lastLine()};
+$("dist").onchange=e=>{store.dist=+e.target.value;save()};
+$("kb").oninput=()=>{store.kb=$("kb").value.trim();lastLine();save()};
+$("start").onclick=startRow;
+$("end").onclick=()=>{if(run?.kind==="gap")goHome();else if(run)finish(false)};
+$("forget").onclick=()=>{store.log=[];store.kb="";save();$("forget").textContent="Saved scores cleared";$("forget").disabled=true};
+addEventListener("keydown",e=>{if(e.key==="Escape"){if(!$("play").hidden)$("end").click();else if(!$("tries").hidden||!$("secret").hidden)goHome()}});
+(window.visualViewport||window).addEventListener("resize",fit);
+wipe();drawHome();fit();requestAnimationFrame(tick);
+if("serviceWorker"in navigator&&/^http/.test(location.protocol))navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
