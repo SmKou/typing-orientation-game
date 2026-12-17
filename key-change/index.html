@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src and form-action are 'none' so that nothing typed here can be sent anywhere. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="A typing game of five minutes or less for getting used to a different keyboard.">
+<title>Key Change</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root {
+  --bg: #e6eaf1; --cap: #fbfcfe; --line: #b4bfd0; --ink: #141c2e; --soft: #4b5872;
+  --lit: #1d49d6; --on-lit: #fff; --miss: #b8210f; --miss-bg: #fadcd6;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+  --sans: "Segoe UI Variable Display", "Segoe UI", "Helvetica Neue", Roboto, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #101725; --cap: #1d2739; --line: #41506b; --ink: #e8edf7; --soft: #a3b0c8;
+    --lit: #8fb0ff; --on-lit: #0c1526; --miss: #ff9c8a; --miss-bg: #57211a;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 1rem/1.5 var(--sans); -webkit-text-size-adjust: 100%; }
+main { max-width: 54rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 2.25rem; line-height: 1.1; letter-spacing: -.02em; }
+h2 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+h2:focus { outline: none; }
+h3 { font-size: 1.0625rem; }
+.lede { max-width: 38rem; margin-top: .5rem; color: var(--soft); }
+.gap { margin-top: 1.75rem; }
+.hint { color: var(--soft); font-size: .9375rem; max-width: 38rem; }
+.under { margin-top: .75rem; }
+.row { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; }
+
+button, select, input { font: inherit; color: inherit; }
+button { font-weight: 600; min-height: 2.75rem; padding: .5rem 1.125rem; background: var(--cap); border: 1px solid var(--line); border-radius: .375rem; cursor: pointer; touch-action: manipulation; }
+button:hover { border-color: var(--ink); }
+button.main { background: var(--lit); border-color: var(--lit); color: var(--on-lit); }
+button.main:hover { border-color: var(--ink); }
+button.large { font-size: 1.125rem; min-height: 3.25rem; padding-inline: 2.5rem; }
+button.link { background: none; border-color: transparent; padding-inline: .25rem; font-weight: 500; text-decoration: underline; text-underline-offset: .2em; }
+:focus-visible { outline: 3px solid var(--lit); outline-offset: 2px; }
+
+fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+legend, .name { display: block; padding: 0; margin-bottom: .5rem; font-weight: 600; }
+.text, select { width: 100%; min-height: 2.75rem; padding: .375rem .75rem; background: var(--cap); border: 1px solid var(--soft); border-radius: .375rem; }
+.pick { display: grid; border: 1px solid var(--line); border-radius: .375rem; background: var(--cap); overflow: hidden; }
+.pick label { position: relative; display: block; padding: .625rem 1rem; cursor: pointer; }
+.pick input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.pick b { display: block; }
+.pick span { font-size: .9375rem; color: var(--soft); }
+.pick label:has(:checked) { background: var(--lit); color: var(--on-lit); }
+.pick label:has(:checked) span { color: inherit; }
+.pick label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: -5px; }
+#levels { grid-template-columns: repeat(4, 1fr); }
+#levels label + label, #mins label + label { border-left: 1px solid var(--line); }
+#mins { grid-template-columns: repeat(3, 1fr); }
+#mins label { text-align: center; padding: .5rem 1.125rem; }
+.settings { display: grid; grid-template-columns: auto 1fr 1fr; gap: 1.25rem 1.5rem; }
+.tick { display: inline-flex; gap: .5rem; align-items: center; min-height: 2.75rem; cursor: pointer; }
+.tick input { width: 1.125rem; height: 1.125rem; accent-color: var(--lit); }
+.split { display: flex; flex-wrap: wrap; gap: 1rem 2rem; justify-content: space-between; align-items: center; border-top: 1px solid var(--line); padding-top: 1.5rem; margin-top: 2rem; }
+
+/* The keyboard */
+.board { display: block; width: 100%; height: auto; margin-top: 1.75rem; }
+.board rect { fill: var(--cap); stroke: var(--line); stroke-width: .03; }
+.board .tint { fill: var(--lit); stroke: none; opacity: 0; transition: opacity .2s; }
+.board .k1 .tint { opacity: .14; }
+.board .k2 .tint { opacity: .32; }
+.board .k3 .tint { opacity: 1; }
+.board text { font: .34px var(--sans); fill: var(--ink); text-anchor: middle; dominant-baseline: central; }
+.board .k3 text { fill: var(--on-lit); }
+.board .off rect { fill: none; }
+.board .off text { fill: var(--soft); opacity: .7; }
+.board .want > rect:first-child { stroke: var(--miss); stroke-width: .1; }
+.board .struck rect { fill: var(--miss); opacity: 1; }
+.board .struck text { fill: var(--bg); opacity: 1; }
+.board .reach { stroke: var(--miss); stroke-linecap: round; }
+.board circle { fill: var(--miss); }
+
+/* A round */
+.bar { display: flex; align-items: center; gap: 1.25rem; }
+.bar .count { flex: 1; color: var(--soft); }
+#clock { font: 600 1.5rem/1 var(--mono); }
+#sheet { position: relative; margin-top: 1.75rem; min-height: 5.5rem; }
+#line { font: clamp(1.25rem, 3.4vw, 1.625rem)/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: break-word; font-variant-ligatures: none; font-feature-settings: "zero"; }
+#line .ok { color: var(--soft); opacity: .75; }
+#line .no { color: var(--miss); background: var(--miss-bg); text-decoration: underline 3px; text-underline-offset: .2em; }
+#line .at { box-shadow: inset 0 -4px var(--lit); background: color-mix(in srgb, var(--lit) 18%, transparent); }
+.ghost { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; padding: 0; font-size: 1.25rem; cursor: text; }
+.ghost::-ms-reveal, .ghost::-ms-clear { display: none; }
+#next { margin-top: .75rem; font: .9375rem/1.6 var(--mono); color: var(--soft); overflow-wrap: break-word; font-variant-ligatures: none; }
+.say { min-height: 1.5rem; margin-top: .75rem; font-weight: 600; }
+
+ul { margin: 1rem 0 0; padding: 0; list-style: none; max-width: 40rem; }
+li + li { margin-top: .375rem; }
+kbd { font: 600 .9375rem/1 var(--mono); padding: .125rem .4rem; background: var(--cap); border: 1px solid var(--line); border-radius: .25rem; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+caption { text-align: left; font-weight: 600; padding-bottom: .5rem; }
+th, td { padding: .5rem 0 .5rem 1rem; text-align: right; border-top: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+thead th { border: 0; font-weight: 500; font-size: .9375rem; color: var(--soft); }
+
+/* Secrets */
+.secret { display: grid; grid-template-columns: 1fr 2fr; gap: 1rem; }
+.secret + .secret { margin-top: 1.25rem; }
+.secret .value { font-family: var(--mono); font-variant-ligatures: none; }
+#blind { position: relative; display: flex; align-items: center; min-height: 4.5rem; margin-top: 1rem; padding: 1rem; background: var(--cap); border: 1px solid var(--soft); border-radius: .375rem; }
+#blind:focus-within { outline: 3px solid var(--lit); outline-offset: 2px; }
+#dots { font: 1.5rem/1.2 var(--mono); letter-spacing: .15em; overflow-wrap: anywhere; min-width: 0; }
+#run { display: flex; gap: .375rem; }
+#run i { width: 1.375rem; height: 1.375rem; border: 1px solid var(--soft); border-radius: .25rem; background: var(--cap); }
+#run i.on { background: var(--lit); border-color: var(--lit); }
+
+@media (max-width: 44rem) {
+  main { padding-top: 1.25rem; }
+  #levels { grid-template-columns: 1fr 1fr; }
+  #levels label + label { border-left: 0; }
+  #levels label:nth-child(even) { border-left: 1px solid var(--line); }
+  #levels label:nth-child(n+3) { border-top: 1px solid var(--line); }
+  .settings { grid-template-columns: minmax(0, 1fr); }
+  .secret { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+  button.large { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .board .tint { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+
+<section id="home">
+  <h1>Key Change</h1>
+  <p class="lede">Tune a keyboard you're not used to. Each key lights up as you hit it cleanly, and the text steers toward the keys you haven't settled yet.</p>
+  <fieldset class="gap"><legend>Level, easiest first</legend><div class="pick" id="levels"></div></fieldset>
+  <div class="row gap">
+    <button class="main large" id="start">Start</button>
+    <label class="tick"><input type="checkbox" id="sound"> Play a note for each tuned key</label>
+  </div>
+  <div class="settings gap">
+    <fieldset><legend>Minutes, at most</legend><div class="pick" id="mins"></div></fieldset>
+    <label><span class="name">Keyboard name (optional)</span><input class="text" id="kb" list="kbs" maxlength="40" autocomplete="off" placeholder="Lenovo"><datalist id="kbs"></datalist></label>
+    <label><span class="name">Layout</span><select id="layout"></select></label>
+  </div>
+  <div id="homeBoard"></div>
+  <p class="hint under" id="covers"></p>
+  <div class="split">
+    <div><h3>Learn a password by feel</h3><p class="hint">Enter it once, then type it hidden until it sticks. It is never saved.</p></div>
+    <button id="toSecrets">Practice a password</button>
+  </div>
+  <div class="gap" id="past" hidden>
+    <table><caption id="pastCap"></caption>
+      <thead><tr><th scope="col">Keyboard</th><th scope="col">Rounds</th><th scope="col">Latest wpm</th><th scope="col">Best wpm</th><th scope="col">Keys tuned</th></tr></thead>
+      <tbody id="pastBody"></tbody></table>
+    <button class="link" id="forget">Clear history</button>
+  </div>
+</section>
+
+<section id="play" hidden>
+  <div class="bar"><span id="clock" role="timer"></span><span class="count" id="count"></span><button id="stop">End round</button></div>
+  <form id="sheet">
+    <div id="line" aria-hidden="true"></div>
+    <input class="ghost" id="type" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="next" data-gramm="false">
+  </form>
+  <p id="next" aria-hidden="true"></p>
+  <p class="say" id="say" role="status"></p>
+  <div id="playBoard"></div>
+</section>
+
+<section id="done" hidden>
+  <h2 id="headline" tabindex="-1"></h2>
+  <p class="lede" id="stats"></p>
+  <ul id="notes"></ul>
+  <div class="row gap" id="actions"></div>
+  <div id="doneBoard"></div>
+  <p class="hint under" id="legend"></p>
+</section>
+
+<section id="enter" hidden>
+  <h2>Enter what you want to learn</h2>
+  <p class="lede">This is the only time it shows on screen. After this you type it hidden.</p>
+  <div class="gap" id="rows"></div>
+  <button class="link" id="more">Add another</button>
+  <p class="say" id="enterSay" role="alert"></p>
+  <div class="row"><button class="main large" id="hide">Hide it and start</button><button class="link" id="enterBack">Back</button></div>
+  <p class="hint gap">It stays in this tab's memory and is erased when you finish, go back or close the tab. Type it rather than pasting it, so it doesn't linger on your clipboard.</p>
+</section>
+
+<section id="blindPlay" hidden>
+  <div class="bar"><span class="count" id="goal"></span><button id="blindStop">Finish</button></div>
+  <div class="row gap"><h2 id="which"></h2><div id="run" role="img"></div></div>
+  <div id="blind"><span id="dots" aria-hidden="true"></span>
+    <input class="ghost" id="pw" type="password" autocomplete="one-time-code" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other"></div>
+  <p class="say" id="blindSay" role="status"></p>
+  <div class="row gap"><button class="main" id="check">Check</button><button class="link" id="lost">I've forgotten it, enter it again</button></div>
+</section>
+
+<section id="blindDone" hidden>
+  <h2 id="blindHead" tabindex="-1"></h2>
+  <table class="gap"><thead><tr><th scope="col">Secret</th><th scope="col">Correct</th><th scope="col">First time</th><th scope="col">Latest time</th></tr></thead><tbody id="blindBody"></tbody></table>
+  <div class="row gap"><button class="main" id="erase">Erase and finish</button><button id="again">Practice again</button></div>
+</section>
+
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const el = (tag, props, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+/* ---------- What to type. Plain ASCII only, so every character is on the keyboard. ---------- */
+const SENTENCES = `We acknowledge receipt of your letter dated 17 October and will reply within 10 days.
+The pump must be primed before use; otherwise, the seals may overheat and crack.
+Section 8 of the lease requires the tenant to give 60 days of written notice.
+Set the request timeout to 45 seconds and retry no more than 3 times.
+The inquiry examined 260 complaints, of which only 19 were judged to be valid.
+Please ensure that the enclosed form is signed, dated, and returned by 5 May.
+The index is rebuilt every night at 02:30, when traffic is at its lowest.
+Dr. Quinn presented the revised budget to the executive board on Tuesday.
+A voltage above 12.6 may damage the relay, so check the fuse first.
+The module exports two functions: one to parse the query and one to validate it.
+Jurors are reminded that they must not discuss the case outside this room.
+Oxygen makes up roughly 21% of the air, while nitrogen accounts for 78%.
+Following an extensive review, the panel has approved your request for funding.
+Hold the reset switch for 10 seconds until the amber light begins to flash.
+The exhibition, which opens on 9 July, features maps drawn between 1450 and 1680.
+Memory use peaked at 384 MB, well below the maximum of 512 MB.
+I would be grateful if you could forward my application to the relevant office.
+Each packet carries a header, a payload, and a checksum of exactly 4 bytes.
+The judge adjourned the hearing until Wednesday, 23 June, at half past nine.
+Tighten the six hex bolts in a star pattern to avoid warping the bracket.
+No refund will be issued unless the item is returned in its original box.
+The sensor samples the signal 800 times per second and averages the result.
+Our records indicate that invoice 70459 has not yet been paid in full.
+Quartz crystals vibrate at a fixed rate, which makes them ideal for clocks.
+The committee wishes to thank Ms. Zhang for 35 years of exceptional service.
+If the hash does not match, delete the file and download it again.
+Exports rose by 6% in 2018, yet profits fell for the fourth quarter in a row.
+Applicants must provide two references and proof of a recognized qualification.
+The jet reached an altitude of 39,000 feet before the crew noticed the fault.
+Zinc plating protects the steel beneath it, even where the surface is scratched.
+Delegates are kindly requested to take their seats before the keynote begins.
+Port 8080 is already in use, so the server will listen on 9061 instead.
+The expert witness described the mechanism in precise and objective language.
+Dilute 50 ml of the solution with 750 ml of water, then mix gently.
+The merger is subject to approval by shareholders in both jurisdictions.
+Garbage collection pauses the program briefly, usually for under 7 ms.
+Minutes of the meeting held on 14 August were read and unanimously approved.
+Replace the gasket whenever the valve is opened, regardless of its condition.
+A quorum requires 16 members; only 13 were present, so no vote was taken.
+The archive holds 92,600 letters, many of which have never been catalogued.
+Back up the database, apply the patch, and verify that all 37 jobs complete.
+The treaty of 1763 redrew the borders of an entire continent.
+Light takes about 8 minutes and 20 seconds to travel from the Sun to the Earth.
+Keep the junction box dry, and never exceed the load printed on its label.`.split('\n');
+
+const WORDS = `able acid agent alarm amber angle apple april azure badge baker banjo basic beach bench bison blank blaze block bloom brick brisk brown brush cabin cactus candle canvas carbon cargo cedar chalk charm chess cider civic clamp cliff cloth coast cobalt comet coral crane cubic cyclone daily dairy dance dapper debug delta denim depth desk diary digit dizzy dolphin dozen drift eager eagle earth echo eight elbow ember empty enjoy equal equip exact exit expert extra fable fabric faint falcon ferry fever field fifth flame fleet flint flock focus fossil frozen fudge galaxy gauze ghost giant ginger glaze glide globe grape gravel grove habit hazel hedge helium hinge hobby honey horizon husky hydrant icicle igloo index inkwell iris ivory jacket jaguar jazz jelly jewel jigsaw jockey jolly judge juice jumbo jungle kayak kettle kiosk kitten knack kneel label lagoon lantern laptop latch lemon level lilac limit linen lizard lobby lunar magnet mango maple marble matrix mayor meadow melon metal midnight mixer mosaic moth muffin mural navy needle nickel noble north novel nozzle nudge nylon oasis object ocean olive onion opaque orbit organ otter oxide oyster paddle panda papaya parcel patch pebble pepper piano pickle pilot pixel plaza plum pocket polar prism puzzle python quail quarry quartz queen quest quick quiet quill quilt quiver quota rabbit radar raven razor relax remix ribbon ripple river robin rocket rugby rusty saddle salad satin scarf scuba shelf shovel silk sketch skunk smoke snack solar sphinx spiral squad squid stork sugar swift syrup table tango tempo thick thumb tiger toast topaz torch toxic tribe trophy tulip tunnel turbo tweed twelve uncle under unzip upper urban usual valley value vapor vault velvet venue verify vexed video violin visor vivid vocal vowel wafer wagon walnut waltz water waxy weave whale wharf wheat width willow window wizard woven wrist yacht yearly yeast yellow yield yogurt young zebra zero zesty zigzag zinc zipper zone`.split(' ');
+const PHRASES = `above the fold|against all odds|ahead of schedule|all things considered|around the corner|at first glance|behind the scenes|better late than never|beyond repair|break the ice|by word of mouth|call it a day|close enough|cut to the chase|down to the wire|easy does it|fair and square|for what it is worth|from scratch|get the hang of it|hit the books|in a nutshell|in the same boat|jack of all trades|just around the bend|keep it simple|know the ropes|light as a feather|long way to go|make ends meet|mixed feelings|needle in a haystack|next to nothing|on cloud nine|out of order|over the moon|pack it up|pick up the pace|quick as a flash|quiet before the storm|right off the bat|rule of thumb|second to none|sixth sense|so far so good|take five|the whole nine yards|top of the class|up in the air|view from above|with flying colors|zoom in`.split('|');
+/* l, I and O are left out because they are easily misread as 1 and 0. Their keys still come up as L, i and o. */
+const CHARS = [...'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ0123456789'];
+
+/* ---------- Layouts: unshifted row, shifted row ---------- */
+const DIGITS = ['`1234567890-=', '~!@#$%^&*()_+'];
+const LAYOUTS = {
+  'US QWERTY': [DIGITS, ['qwertyuiop[]\\', 'QWERTYUIOP{}|'], ["asdfghjkl;'", 'ASDFGHJKL:"'], ['zxcvbnm,./', 'ZXCVBNM<>?']],
+  'UK QWERTY': [['`1234567890-=', '\u00ac!"\u00a3$%^&*()_+'], ['qwertyuiop[]', 'QWERTYUIOP{}'], ["asdfghjkl;'#", 'ASDFGHJKL:@~'], ['\\zxcvbnm,./', '|ZXCVBNM<>?']],
+  'Dvorak': [['`1234567890[]', '~!@#$%^&*(){}'], ["',.pyfgcrl/=\\", '"<>PYFGCRL?+|'], ['aoeuidhtns-', 'AOEUIDHTNS_'], [';qjkxbmwvz', ':QJKXBMWVZ']],
+  'Colemak': [DIGITS, ['qwfpgjluy;[]\\', 'QWFPGJLUY:{}|'], ["arstdhneio'", 'ARSTDHNEIO"'], ['zxcvbkm,./', 'ZXCVBKM<>?']],
+};
+let K = {}, keyOf = {}, shifted = new Set(); // K: key id -> position, keyOf: character -> key id
+function useLayout(name) {
+  K = {}; keyOf = {}; shifted = new Set();
+  const iso = name === 'UK QWERTY';
+  LAYOUTS[name].forEach(([low, high], y) => {
+    const x0 = [0, 1.5, 1.75, iso ? 1.25 : 2.25][y], lefts = y === 0 || (y === 3 && iso) ? 6 : 5;
+    [...low].forEach((c, i) => {
+      K[c] = { x: x0 + i, y, w: y === 1 && i === 12 ? 1.5 : 1, h: 1, hand: i < lefts ? 'left' : 'right', label: c.toUpperCase() };
+      keyOf[c] = c; keyOf[high[i]] = c; shifted.add(high[i]);
+    });
+  });
+  K.space = { x: 3.75, y: 4, w: 6.25, h: 1, label: 'space' }; keyOf[' '] = 'space';
+  K.enter = iso ? { x: 13.75, y: 1, w: 1.25, h: 2, label: 'enter' } : { x: 12.75, y: 2, w: 2.25, h: 1, label: 'enter' };
+  K.shift = { x: 0, y: 3, w: iso ? 1.25 : 2.25, h: 1, label: 'shift' };
+}
+
+const LETTERS = [...'abcdefghijklmnopqrstuvwxyz'], NUMS = [...'0123456789'];
+// full: clean hits that tune a key, set so that each level takes a few minutes.
+const LEVELS = [
+  { name: 'Sentences', about: 'Formal and technical', full: 2, keys: () => [...LETTERS, ...NUMS, ',', '.', 'space', 'enter', 'shift'],
+    line: need => best(SENTENCES, need, 8) },
+  { name: 'Words and phrases', about: 'In random order', full: 4, keys: () => [...LETTERS, 'space', 'enter'],
+    line: need => join(() => best(Math.random() < .25 ? PHRASES : WORDS, need, 6, 24), 46) },
+  { name: 'Random characters', about: 'Letters and numbers', full: 4, keys: () => [...LETTERS, ...NUMS, 'space', 'enter', 'shift'],
+    line: need => join(() => clump(() => aim(CHARS, need)), 30) },
+  { name: 'Random symbols too', about: 'Every key there is', full: 4, keys: () => Object.keys(K),
+    line: need => join(() => clump(() => aim(Math.random() < .4 ? symbols() : CHARS, need)), 26) },
+];
+const symbols = () => Object.keys(keyOf).filter(c => /^[!-/:-@[-`{-~]$/.test(c));
+const clump = make => Array.from({ length: 4 + Math.floor(Math.random() * 3) }, make).join('');
+const join = (make, max) => { const out = []; for (let n = 0; n < max;) { const w = make(); out.push(w); n += w.length + 1; } return out.join(' '); };
+/* Choose text that is rich in the keys still needing work, without always choosing the same line. */
+let recent = [];
+function worth(text, need) {
+  const left = { ...need }; let n = 0;
+  for (const c of text) { const k = keyOf[c]; if (left[k] > 0) { left[k]--; n += k === 'space' ? .2 : NUMS.includes(k) || 'jqxz'.includes(k) ? 2 : 1; } }
+  return n / Math.sqrt(text.length);
+}
+function best(list, need, among, sample = list.length) {
+  const fresh = list.filter(t => !recent.includes(t));
+  const pool = sample < fresh.length ? Array.from({ length: sample }, () => pick(fresh)) : fresh;
+  const ranked = pool.map(t => [worth(t, need) + Math.random() * .4, t]).sort((a, b) => b[0] - a[0]).slice(0, among);
+  const text = ranked[Math.floor(Math.random() ** 2 * ranked.length)][1];
+  recent = [...recent, text].slice(-24);
+  return text;
+}
+function aim(chars, need) {
+  const want = chars.filter(c => need[keyOf[c]] > 0);
+  return pick(want.length && Math.random() < .65 ? want : chars);
+}
+
+/* ---------- Saved in this browser: settings and scores, never secrets ---------- */
+const STORE = 'key-change.v1';
+let saved = { set: {}, rounds: [] };
+try { const d = JSON.parse(localStorage.getItem(STORE)); if (d && Array.isArray(d.rounds)) saved = { set: d.set || {}, rounds: d.rounds }; } catch { /* no storage: play without history */ }
+const set = { mins: 3, kb: '', layout: 'US QWERTY', sound: false, ...saved.set, level: 0 }; // always open on sentences
+if (!LAYOUTS[set.layout]) set.layout = 'US QWERTY';
+if (![1, 3, 5].includes(set.mins)) set.mins = 3;
+const save = () => { saved.set = set; try { localStorage.setItem(STORE, JSON.stringify(saved)); } catch { /* as above */ } };
+const kbName = k => k || 'Unnamed';
+
+/* ---------- Drawing the keyboard ---------- */
+const svg = (tag, a = {}, ...kids) => { const n = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) n.setAttribute(k, a[k]); n.append(...kids); return n; };
+function board(spot, active, lit = {}, full = 1, label = '') {
+  const root = svg('svg', { viewBox: '-.05 -.05 15.1 5.1', class: 'board', ...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': 'true' }) }), keys = {};
+  for (const id in K) {
+    const k = K[id], box = { x: k.x + .05, y: k.y + .05, width: k.w - .1, height: k.h - .1, rx: .1 };
+    keys[id] = svg('g', { class: active.includes(id) ? 'k' + glow(lit[id] || 0, full) : 'off' },
+      svg('rect', box), svg('rect', { ...box, class: 'tint' }), svg('text', { x: k.x + k.w / 2, y: k.y + k.h / 2 }, k.label));
+    root.append(keys[id]);
+  }
+  $(spot).replaceChildren(root);
+  return { root, keys };
+}
+const mid = k => [k.x + k.w / 2, k.y + k.h / 2];
+const distance = (a, b) => Math.hypot(mid(K[a])[0] - mid(K[b])[0], mid(K[a])[1] - mid(K[b])[1]); // in key widths
+
+/* ---------- Screens ---------- */
+const SCREENS = ['home', 'play', 'done', 'enter', 'blindPlay', 'blindDone'];
+const show = id => { for (const s of SCREENS) $(s).hidden = s !== id; scrollTo(0, 0); };
+
+function radios(spot, group, items, current, choose) {
+  $(spot).replaceChildren(...items.map(([value, ...body]) => {
+    const i = el('input', { type: 'radio', name: group, value, checked: value === current });
+    i.addEventListener('change', () => { choose(value); save(); });
+    return el('label', {}, i, ...body);
+  }));
+}
+function home() {
+  radios('levels', 'level', LEVELS.map((l, i) => [i, el('b', { textContent: l.name }), el('span', { textContent: l.about })]), set.level, v => { set.level = v; preview(); });
+  radios('mins', 'mins', [1, 3, 5].map(m => [m, el('b', { textContent: m })]), set.mins, v => { set.mins = v; });
+  $('kb').value = set.kb; $('sound').checked = set.sound; $('layout').value = set.layout;
+  $('kbs').replaceChildren(...[...new Set(saved.rounds.map(r => r.kb))].filter(Boolean).map(value => el('option', { value })));
+  preview();
+  show('home');
+  $('start').focus({ preventScroll: true });
+}
+const tr = cells => el('tr', {}, ...cells.map(textContent => el('td', { textContent })));
+function preview() {
+  const keys = LEVELS[set.level].keys();
+  board('homeBoard', keys);
+  $('covers').textContent = `This level tunes ${keys.length} keys. Hit a key cleanly ${LEVELS[set.level].full} times to tune it; a miss sets it back one.`;
+  const rounds = saved.rounds.filter(r => r.level === set.level), by = new Map();
+  for (const r of rounds) by.set(r.kb, [...(by.get(r.kb) || []), r]);
+  $('past').hidden = !saved.rounds.length;
+  $('pastCap').textContent = LEVELS[set.level].name + (rounds.length ? ' so far' : ': no rounds yet');
+  document.querySelector('#past thead').hidden = !rounds.length;
+  $('pastBody').replaceChildren(...[...by].map(([kb, rs]) => { const l = rs[rs.length - 1]; return tr([kbName(kb), rs.length, l.wpm, Math.max(...rs.map(r => r.wpm)), `${l.tuned} of ${l.of}`]); }));
+}
+
+$('layout').append(...Object.keys(LAYOUTS).map(value => el('option', { value, textContent: value })));
+$('layout').addEventListener('change', e => { set.layout = e.target.value; useLayout(set.layout); save(); preview(); });
+$('kb').addEventListener('input', e => { set.kb = e.target.value.trim(); save(); });
+$('sound').addEventListener('change', e => { set.sound = e.target.checked; save(); if (set.sound) note(5); });
+$('start').addEventListener('click', () => begin());
+$('forget').addEventListener('click', () => { if (confirm('Clear the scores for every keyboard?')) { saved.rounds = []; save(); home(); } });
+
+let audio;
+function note(step) {
+  try {
+    audio ||= new AudioContext(); audio.resume();
+    const t = audio.currentTime, o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'triangle';
+    o.frequency.value = 220 * 2 ** ((Math.floor(step / 5) % 3) + [0, 2, 4, 7, 9][step % 5] / 12);
+    g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.15, t + .01); g.gain.exponentialRampToValueAtTime(.0001, t + .5);
+    o.connect(g).connect(audio.destination); o.start(t); o.stop(t + .5);
+  } catch { /* no audio */ }
+}
+
+/* ---------- A round ---------- */
+const DRILL_FULL = 5;
+/* How lit a key looks, from 0 to 3. */
+const glow = (n, full) => n >= full ? 3 : n >= full / 2 ? 2 : n ? 1 : 0;
+const box = $('type');
+let G = null;
+
+function begin(drill) {
+  const level = LEVELS[set.level], keys = drill || level.keys();
+  G = {
+    drill, keys, level: set.level, full: drill ? DRILL_FULL : level.full, limit: (drill ? 1 : set.mins) * 60000, lit: Object.fromEntries(keys.map(k => [k, 0])),
+    line: drill ? drillLine : level.line, target: '', next: '', typed: '', used: 0, since: 0, last: 0,
+    strokes: 0, hits: 0, good: 0, times: [], miss: {}, reaches: [], gaps: {}, timer: setInterval(tick, 100),
+  };
+  recent = [];
+  G.map = board('playBoard', keys);
+  G.target = G.line(need()); G.next = G.line(need());
+  show('play'); say('The clock starts with your first key. Press Enter at the end of each line.');
+  setLine(); count(); tick();
+  box.focus({ preventScroll: true }); // inside the tap, so tablets open their keyboard
+}
+const need = () => Object.fromEntries(G.keys.map(k => [k, G.full - G.lit[k]]));
+function drillLine(need) {
+  const shift = G.keys.includes('shift');
+  const word = () => { const w = best(WORDS, need, 4, 40); return shift ? w[0].toUpperCase() + w.slice(1) : w; };
+  // Symbols that need Shift only belong in a drill that came from the symbols level.
+  const loose = Object.keys(keyOf).filter(c => c > ' ' && c < '\x7f' && !/[a-z]/i.test(c) && G.keys.includes(keyOf[c]) && (!shifted.has(c) || G.level === 3));
+  const letters = shift || G.keys.some(k => LETTERS.includes(k));
+  return join(() => !loose.length || (letters && Math.random() < .5) ? word()
+    : pick([...'asdfjkleriotn']) + aim(loose, need) + pick([...'asdfjkleriotn']) + aim(loose, need), 40);
+}
+const tunedCount = () => G.keys.filter(k => G.lit[k] === G.full).length;
+const count = () => { $('count').textContent = `${tunedCount()} of ${G.keys.length} keys tuned`; };
+const say = t => { if ($('say').textContent !== t) $('say').textContent = t; };
+const used = () => G.used + (G.since ? performance.now() - G.since : 0);
+const clock = ms => { const s = Math.ceil(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+function tick() { if (!G) return; const left = Math.max(0, G.limit - used()); $('clock').textContent = clock(left); if (!left) finish(); }
+function pause() { if (G && G.since) { G.used = used(); G.since = 0; G.last = 0; } }
+
+function setLine() {
+  $('line').replaceChildren(...[...G.target].map(c => el('span', { textContent: c })), el('span', { textContent: '\u23ce' }));
+  $('next').textContent = G.next;
+  box.value = G.typed = '';
+  box.setAttribute('aria-label', 'Type, then press Enter: ' + G.target);
+  paint();
+}
+function paint() {
+  [...$('line').children].forEach((s, i) => { const c = i < G.typed.length ? (G.typed[i] === G.target[i] ? 'ok' : 'no') : i === G.typed.length ? 'at' : ''; if (s.className !== c) s.className = c; });
+}
+function bump(k, by) {
+  if (!(k in G.lit)) return;
+  const was = G.lit[k], now = G.lit[k] = Math.max(0, Math.min(G.full, was + by));
+  if (was === now) return;
+  G.map.keys[k].setAttribute('class', 'k' + glow(now, G.full));
+  if (now === G.full && set.sound) note(tunedCount());
+  count();
+}
+let marked = [];
+function mark(want, got) {
+  for (const [k, cls] of marked) G.map.keys[k].classList.remove(cls);
+  marked = [[want, 'want'], [got, 'struck']].filter(([k]) => G.map.keys[k]);
+  for (const [k, cls] of marked) G.map.keys[k].classList.add(cls);
+}
+
+/* Tablets substitute curly quotes and long dashes; count them as the plain key. */
+const plain = s => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u00a0/g, ' ');
+
+/* Compare the field's value rather than listening for keydown, because on-screen
+   keyboards often don't say which key was pressed and can insert whole words. */
+box.addEventListener('input', () => {
+  if (!G) return;
+  const now = performance.now();
+  if (!G.since) { G.since = now; say(''); }
+  let v = plain(box.value), same = 0;
+  if (v.length > G.target.length) { box.value = v = v.slice(0, G.target.length); say('Press Enter for the next line.'); }
+  while (same < v.length && same < G.typed.length && v[same] === G.typed[same]) same++;
+  const gap = v.length - same === 1 && G.last ? now - G.last : 0;
+  for (let i = same; i < v.length; i++) judge(i, v, gap);
+  G.typed = v; G.last = now;
+  paint();
+});
+function judge(i, v, gap) {
+  const want = G.target[i], got = v[i], k = keyOf[want], hit = keyOf[got];
+  G.strokes++;
+  if (got === want) { G.hits++; G.times.push(used()); }
+  if (i && v[i - 1] !== G.target[i - 1]) return; // after a slip the rest is usually just out of step
+  if (got === want) {
+    mark(); bump(k, 1);
+    if (shifted.has(want)) bump('shift', 1);
+    if (gap && gap < 2500 && k !== 'space') (G.gaps[k] ||= []).push(gap);
+    return;
+  }
+  if (got === G.target[i + 1]) return; // skipped a character, which isn't a bad reach
+  const wrong = hit === k ? 'shift' : k;
+  G.miss[wrong] = (G.miss[wrong] || 0) + 1;
+  bump(wrong, -1);
+  if (hit && hit !== k && distance(k, hit) < 2.5) G.reaches.push([k, hit]); // further off is a typo, not a bad reach
+  mark(wrong, hit === k ? undefined : hit);
+}
+$('sheet').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!G) return;
+  if (G.typed.length < G.target.length - 2) { if (G.typed) say('Finish the line, then press Enter.'); return; }
+  bump('enter', 1); bank(); say('');
+  if (tunedCount() === G.keys.length) { finish(); return; }
+  G.target = G.next; G.next = G.line(need());
+  setLine();
+});
+const bank = () => { for (let i = 0; i < G.typed.length; i++) if (G.typed[i] === G.target[i]) G.good++; G.typed = ''; };
+
+const caps = e => e.getModifierState?.('CapsLock');
+box.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); quit(); }
+  else if (e.key.length === 1 && caps(e)) setTimeout(() => say('Caps Lock is on.'));
+  else if ($('say').textContent === 'Caps Lock is on.') say('');
+});
+box.addEventListener('blur', () => { if (G && !$('play').hidden) { pause(); say('Paused. Select the text to carry on.'); } });
+box.addEventListener('focus', () => { if ($('say').textContent.startsWith('Paused')) say('The clock restarts when you type.'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+for (const f of [box, $('pw')]) {
+  for (const ev of ['paste', 'drop']) f.addEventListener(ev, e => e.preventDefault());
+  f.addEventListener('keydown', e => { if (/^(Arrow|Home$|End$)/.test(e.key)) e.preventDefault(); });
+  f.addEventListener('click', () => f.setSelectionRange(f.value.length, f.value.length));
+}
+$('stop').addEventListener('click', quit);
+function quit() { if (!G) return; if (used() < 5000) { clearInterval(G.timer); G = null; home(); } else finish(); }
+
+/* ---------- Results ---------- */
+/* Says which way each hand drifts, from misses that landed on a neighboring key. */
+function drift(reaches) {
+  const votes = { left: {}, right: {} }, out = {};
+  for (const [a, b] of reaches) {
+    const A = K[a], B = K[b];
+    if (!A.hand || !B.hand || distance(a, b) > 1.7) continue;
+    const way = B.y < A.y ? 'high' : B.y > A.y ? 'low' : B.x > A.x ? 'right' : 'left';
+    votes[A.hand][way] = (votes[A.hand][way] || 0) + 1;
+  }
+  for (const h in votes) {
+    const ranked = Object.entries(votes[h]).sort((a, b) => b[1] - a[1]), total = ranked.reduce((t, [, n]) => t + n, 0);
+    if (total && ranked[0][1] >= 3 && ranked[0][1] / total >= .6) out[h] = ranked[0][0];
+  }
+  const how = { high: 'too high. Aim a little closer to the space bar', low: 'too low. Aim a little closer to the number row', left: 'too far left. Shift it slightly right', right: 'too far right. Shift it slightly left' };
+  if (out.left && out.left === out.right) return [`Both hands are landing ${how[out.left].replace('Shift it', 'Shift them')}.`];
+  return Object.entries(out).map(([h, w]) => `Your ${h} hand is landing ${how[w]}.`);
+}
+function finish() {
+  G.used = Math.min(used(), G.limit); G.since = 0;
+  bank(); clearInterval(G.timer);
+  const g = G, n = tunedCount(), all = n === g.keys.length;
+  G = null; box.value = ''; marked = [];
+  const wpm = Math.round(g.good / 5 / (g.used / 60000)), acc = g.strokes ? Math.floor(g.hits / g.strokes * 100) : 0, notes = [];
+
+  if (!g.drill) {
+    const past = saved.rounds.filter(r => r.level === g.level), own = past.filter(r => r.kb === set.kb).pop();
+    const other = past.filter(r => r.kb !== set.kb).sort((a, b) => b.wpm - a.wpm)[0];
+    if (own) notes.push(wpm === own.wpm ? 'The same speed as your last round on this keyboard.' : `${Math.abs(wpm - own.wpm)} wpm ${wpm > own.wpm ? 'faster' : 'slower'} than your last round on this keyboard.`);
+    if (other && other.wpm) notes.push(`That is ${Math.round(wpm / other.wpm * 100)}% of your best speed on ${other.kb || 'an unnamed keyboard'} (${other.wpm} wpm).`);
+    if (g.used >= 20000) { saved.rounds = [...saved.rounds, { kb: set.kb, level: g.level, wpm, acc, tuned: n, of: g.keys.length, at: Date.now() }].slice(-300); save(); }
+  }
+  if (g.used >= 45000) {
+    const part = g.used / 3, pace = (a, b) => Math.round(g.times.filter(t => t >= a && t < b).length / 5 / (part / 60000));
+    notes.push(`You typed ${pace(0, part)} wpm in the first third and ${pace(part * 2, Infinity)} wpm in the last.`);
+  }
+  notes.push(...drift(g.reaches));
+  const list = notes.map(textContent => el('li', { textContent }));
+  const keyList = (lead, ks) => list.push(el('li', {}, lead, ...ks.flatMap(k => [' ', el('kbd', { textContent: K[k].label })])));
+  const missed = Object.keys(g.miss).sort((a, b) => g.miss[b] - g.miss[a]).slice(0, 5);
+  if (missed.length) keyList('Most missed:', missed);
+  const median = a => [...a].sort((x, y) => x - y)[a.length >> 1], typical = median(Object.values(g.gaps).flat());
+  const slow = Object.keys(g.gaps).filter(k => g.gaps[k].length >= 3 && median(g.gaps[k]) > 1.5 * typical).sort((a, b) => median(g.gaps[b]) - median(g.gaps[a])).slice(0, 5);
+  if (slow.length) keyList('Slowest to reach:', slow);
+
+  $('headline').textContent = all ? `All ${n} keys tuned in ${clock(g.used)}` : `${n} of ${g.keys.length} keys tuned`;
+  $('stats').textContent = `${wpm} words per minute, ${acc}% accurate.`;
+  $('notes').replaceChildren(...list);
+
+  // Missed and slow keys first, then whatever never got lit.
+  const weak = [...new Set([...missed, ...slow, ...g.keys.filter(k => g.lit[k] < g.full).sort((a, b) => g.lit[a] - g.lit[b])])].filter(k => K[k].hand || k === 'shift').slice(0, 8);
+  const up = LEVELS[g.level + 1], acts = [];
+  if (!g.drill && up && acc >= 95) acts.push([`Next level: ${up.name.toLowerCase()}`, () => { set.level = g.level + 1; save(); begin(); }]);
+  if (weak.length) acts.push(['Drill weak keys for 1 minute', () => begin(weak)]);
+  acts.push([g.drill ? 'Play a full round' : 'Play again', () => begin()], ['Change settings', home]);
+  $('actions').replaceChildren(...acts.map(([textContent, fn], i) => { const b = el('button', { textContent, className: i ? '' : 'main' }); b.addEventListener('click', fn); return b; }));
+
+  const map = board('doneBoard', g.keys, g.lit, g.full, `Keyboard: ${n} of ${g.keys.length} keys tuned`), routes = {};
+  for (const [a, b] of g.reaches) (routes[a + '>' + b] ||= { a, b, n: 0 }).n++;
+  for (const { a, b, n } of Object.values(routes)) {
+    const [x1, y1] = mid(K[a]), [x2, y2] = mid(K[b]), d = Math.hypot(x2 - x1, y2 - y1), t = Math.max(.6, d - .28) / d, w = Math.min(.16, .04 + .02 * n);
+    // Stay in the lower part of each cap so the legends remain readable.
+    map.root.append(svg('line', { class: 'reach', x1, y1: y1 + .32, x2: x1 + (x2 - x1) * t, y2: y1 + (y2 - y1) * t + .32, 'stroke-width': w }), svg('circle', { cx: x1 + (x2 - x1) * t, cy: y1 + (y2 - y1) * t + .32, r: w / 2 + .05 }));
+  }
+  $('legend').textContent = 'Solid keys are tuned.' + (g.reaches.length ? ' Each red line runs from the key you wanted to a dot on the key you hit, and gets thicker with repeats.' : '');
+  show('done');
+  $('headline').focus({ preventScroll: true }); // not a button, so leftover keystrokes do nothing
+}
+
+/* ---------- Secrets. Held in S only: never stored, never put back on screen. ---------- */
+const GOAL = 5, MOST = 5, LONGEST = 5 * 60000;
+const pw = $('pw');
+const tidy = s => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\u2014/g, '--').normalize('NFC');
+let S = null;
+function wipe() {
+  S = null; pw.value = '';
+  for (const i of $('rows').querySelectorAll('input')) i.value = '';
+  for (const id of ['rows', 'dots', 'which', 'blindBody', 'blindSay']) $(id).replaceChildren();
+}
+function addSecret() {
+  const n = $('rows').children.length + 1, quiet = { autocomplete: 'off', autocorrect: 'off', autocapitalize: 'none', spellcheck: 'false', 'data-1p-ignore': '', 'data-lpignore': 'true', 'data-bwignore': '', 'data-gramm': 'false' };
+  const name = el('input', { type: 'text', className: 'text', maxLength: 40, placeholder: `Secret ${n}` }), value = el('input', { type: 'text', className: 'text value', maxLength: 200 });
+  for (const i of [name, value]) for (const k in quiet) i.setAttribute(k, quiet[k]);
+  value.addEventListener('input', () => { $('enterSay').textContent = value.value !== value.value.trim() ? 'There is a space at the start or end. It will count.' : ''; });
+  value.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); hide(); } });
+  $('rows').append(el('div', { className: 'secret' }, el('label', {}, el('span', { className: 'name', textContent: 'Name (optional)' }), name), el('label', {}, el('span', { className: 'name', textContent: 'Password or secret' }), value)));
+  $('more').hidden = n >= MOST;
+  return { name, value };
+}
+function enterSecrets() { wipe(); $('enterSay').textContent = ''; show('enter'); addSecret().value.focus(); }
+function hide() {
+  const items = [...$('rows').children].map((r, i) => { const [a, b] = r.querySelectorAll('input'); return { name: a.value.trim() || `Secret ${i + 1}`, secret: tidy(b.value) }; }).filter(x => x.secret);
+  if (!items.length) { $('enterSay').textContent = 'Enter a password or secret first.'; $('rows').querySelector('.value').focus(); return; }
+  wipe();
+  practice(items);
+}
+function practice(items) {
+  S = { items: items.map(({ name, secret }) => ({ name, secret, tries: 0, right: 0, streak: 0, times: [] })), i: 0, began: 0, t: 0 };
+  $('goal').textContent = `Goal: ${GOAL} in a row` + (items.length > 1 ? ' for each secret' : '');
+  show('blindPlay'); $('blindSay').textContent = 'Type it, then press Enter.';
+  ask(0);
+}
+function ask(i) {
+  const x = S.items[S.i = i];
+  S.t = 0; pw.value = ''; $('dots').textContent = '';
+  $('which').textContent = x.name;
+  pw.setAttribute('aria-label', `Type ${x.name}`);
+  $('run').replaceChildren(...Array.from({ length: GOAL }, (_, n) => el('i', { className: n < x.streak ? 'on' : '' })));
+  $('run').setAttribute('aria-label', `${x.streak} of ${GOAL} in a row`);
+  pw.focus({ preventScroll: true });
+}
+pw.addEventListener('input', () => {
+  if (!S) return;
+  S.t ||= performance.now(); S.began ||= S.t;
+  $('dots').textContent = '\u2022'.repeat([...pw.value].length);
+});
+pw.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); check(); }
+  else if (e.key === 'Escape') { e.preventDefault(); blindFinish(); }
+  else if (e.key.length === 1) $('blindSay').textContent = caps(e) ? 'Caps Lock is on.' : '';
+});
+function check() {
+  if (!S) return;
+  if (!pw.value) { pw.focus(); return; }
+  const x = S.items[S.i], got = [...tidy(pw.value)], want = [...x.secret], now = performance.now();
+  let n = 0; while (n < got.length && got[n] === want[n]) n++;
+  const right = n === got.length && n === want.length;
+  x.tries++;
+  if (right) { x.right++; x.streak++; x.times.push(now - S.t); } else x.streak = 0;
+  const todo = S.items.map((_, i) => i).filter(i => S.items[i].streak < GOAL), others = todo.filter(i => i !== S.i);
+  if (!todo.length || now - S.began > LONGEST) { blindFinish(); return; }
+  ask(!right ? S.i : others.length ? pick(others) : todo[0]);
+  $('blindSay').textContent = right ? `${x.name} was correct.`
+    : n === got.length ? 'Correct as far as it went, but too short. Try again.'
+    : n === want.length ? 'Correct, then something extra at the end. Try again.'
+    : `Not quite. It went wrong at character ${n + 1}. Try again.`;
+}
+function blindFinish() {
+  pw.value = ''; $('dots').textContent = '';
+  if (!S || !S.items.some(x => x.tries)) { wipe(); home(); return; }
+  const sec = t => t === undefined ? 'none' : (t / 1000).toFixed(1) + ' s';
+  $('blindHead').textContent = S.items.every(x => x.streak >= GOAL) ? `${GOAL} in a row${S.items.length > 1 ? ' for every secret' : ''}` : 'Not there yet. Try it again later today.';
+  $('blindBody').replaceChildren(...S.items.map(x => tr([x.name, `${x.right} of ${x.tries}`, sec(x.times[0]), sec(x.times[x.times.length - 1])])));
+  show('blindDone'); $('blindHead').focus({ preventScroll: true });
+}
+$('toSecrets').addEventListener('click', enterSecrets);
+$('more').addEventListener('click', () => addSecret().name.focus());
+$('hide').addEventListener('click', hide);
+$('check').addEventListener('click', check);
+$('lost').addEventListener('click', enterSecrets);
+$('blindStop').addEventListener('click', blindFinish);
+$('again').addEventListener('click', () => practice(S.items));
+for (const id of ['enterBack', 'erase']) $(id).addEventListener('click', () => { wipe(); home(); });
+// The Back button can revive a closed page with its memory intact, so erase on the way out.
+addEventListener('pagehide', wipe);
+addEventListener('pageshow', e => { if (e.persisted) { if (G) { clearInterval(G.timer); G = null; } home(); } });
+
+useLayout(set.layout);
+home();
+if (location.protocol.startsWith('http')) {
+  document.head.append(el('link', { rel: 'manifest', href: 'manifest.webmanifest' }));
+  navigator.serviceWorker?.register('sw.js').catch(() => { /* still playable while online */ });
+}
+</script>
+</body>
+</html>

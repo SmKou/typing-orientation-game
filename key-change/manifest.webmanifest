@@ -1,0 +1,14 @@
+{
+  "name": "Key Change",
+  "short_name": "Key Change",
+  "description": "A short typing game for getting used to a different keyboard.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#e6eaf1",
+  "theme_color": "#e6eaf1",
+  "icons": [
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
