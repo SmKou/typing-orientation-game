@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- connect-src 'none': this page cannot send anything anywhere, secrets included. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; manifest-src 'self'; worker-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="A typing game of five minutes or less for settling in to an unfamiliar keyboard.">
+<title>Bearings: get used to a new keyboard</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+:root {
+  --mat: #d8e3dd; --cap: #f8fbf9; --edge: #a9bcb3; --ink: #12302a; --soft: #476159;
+  --enter: #f4c430; --enter-edge: #b98d0c; --on-enter: #2a2000;
+  --miss: #b3234e; --miss-bg: #f6d3dd; --focus: #12302a;
+  --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Roboto Mono", monospace;
+  --sans: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --mat: #10211d; --cap: #1b322c; --edge: #3d5a51; --ink: #e6f0eb; --soft: #9db5ac;
+    --enter: #f4c430; --enter-edge: #9a750a; --miss: #ff8fae; --miss-bg: #5a1e33; --focus: #f4c430;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--mat); color: var(--ink); font: 1rem/1.5 var(--sans); -webkit-text-size-adjust: 100%; }
+main { max-width: 50rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 2.5rem; line-height: 1.1; letter-spacing: -.02em; font-weight: 700; }
+h2 { font-size: 1.75rem; line-height: 1.2; letter-spacing: -.01em; text-wrap: balance; }
+h3 { font-size: 1.0625rem; }
+h2:focus { outline: none; }
+.lede { color: var(--soft); max-width: 34rem; margin-top: .5rem; }
+.block { margin-top: 2rem; }
+.hint { color: var(--soft); font-size: .9375rem; }
+
+/* Controls are keycaps: flat top, solid lower edge that compresses on press. */
+button, .cap {
+  font: inherit; font-weight: 600; color: var(--ink); background: var(--cap);
+  border: 1px solid var(--edge); border-radius: .5rem; box-shadow: 0 3px 0 var(--edge);
+  padding: .625rem 1.125rem; min-height: 2.75rem; cursor: pointer; touch-action: manipulation;
+}
+button:hover { border-color: var(--soft); }
+button:active { transform: translateY(3px); box-shadow: none; }
+button.enter { background: var(--enter); border-color: var(--enter-edge); box-shadow: 0 4px 0 var(--enter-edge); color: var(--on-enter); }
+button.enter:active { box-shadow: none; transform: translateY(4px); }
+button.big { font-size: 1.125rem; padding: .875rem 2rem; min-width: 14rem; }
+button.plain { background: none; border-color: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: .2em; padding-inline: .25rem; font-weight: 500; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.row { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: center; }
+
+fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+legend, .label { font-weight: 600; padding: 0; margin-bottom: .625rem; display: block; }
+input[type=text] {
+  font: inherit; color: var(--ink); background: var(--cap); border: 1px solid var(--soft);
+  border-radius: .5rem; padding: .5rem .75rem; min-height: 2.75rem; width: 100%;
+}
+.levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .875rem; }
+.opt { position: relative; display: block; }
+.opt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.opt .cap { display: block; height: 100%; font-weight: 400; }
+.opt strong { display: block; }
+.opt code { font: .875rem/1.4 var(--mono); color: var(--soft); display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opt input:checked + .cap { background: var(--ink); border-color: var(--ink); color: var(--mat); box-shadow: none; transform: translateY(3px); }
+.opt input:checked + .cap code { color: inherit; }
+.opt input:focus-visible + .cap { outline: 3px solid var(--focus); outline-offset: 3px; }
+.setup { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1.5rem 2.5rem; }
+.mins { display: flex; gap: .5rem; }
+.mins .cap { min-width: 2.75rem; padding: .5rem .75rem; text-align: center; font-weight: 600; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+caption { text-align: left; font-weight: 600; padding-bottom: .5rem; }
+th, td { text-align: right; padding: .5rem 0 .5rem 1rem; border-top: 1px solid var(--edge); }
+th:first-child, td:first-child { text-align: left; padding-left: 0; overflow-wrap: anywhere; }
+thead th { font-weight: 500; color: var(--soft); border: 0; font-size: .9375rem; }
+.aside { border-top: 1px solid var(--edge); padding-top: 1.5rem; margin-top: 2.5rem; }
+.aside .row { justify-content: space-between; }
+.aside p { max-width: 30rem; }
+
+/* Round */
+.bar { display: flex; align-items: center; gap: 1rem; }
+.bar time { font: 600 1.5rem/1 var(--mono); }
+.bar .grow { flex: 1; color: var(--soft); min-width: 0; }
+.track { height: 4px; border-radius: 2px; background: var(--edge); margin: 1rem 0 2rem; overflow: hidden; }
+.track i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
+.sheet { position: relative; min-height: 9rem; border-radius: .5rem; }
+.sheet:focus-within { outline: none; }
+#line { font: clamp(1.25rem, 3.6vw, 1.75rem)/1.65 var(--mono); white-space: pre-wrap; overflow-wrap: break-word; font-feature-settings: "zero"; font-variant-ligatures: none; }
+#line .done { color: var(--soft); }
+#line .bad { color: var(--miss); background: var(--miss-bg); text-decoration: underline; text-decoration-thickness: 3px; text-underline-offset: .2em; }
+#line .at { background: var(--enter); color: var(--on-enter); border-radius: 3px; }
+#line .ret { font-family: var(--sans); padding: 0 .2em; }
+#next { font: 1rem/1.6 var(--mono); color: var(--soft); margin-top: 1.5rem; font-variant-ligatures: none; overflow-wrap: break-word; }
+.catcher { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; resize: none; border: 0; padding: 0; font-size: 1.25rem; cursor: text; }
+.notice { min-height: 1.75rem; margin-top: 1rem; font-weight: 600; }
+
+/* Results */
+.keymap { margin-top: .75rem; width: 100%; height: auto; display: block; }
+.keymap rect { fill: var(--cap); stroke: var(--edge); stroke-width: .03; }
+.keymap rect.hot { fill: var(--miss); stroke: none; }
+.keymap text { font: .34px var(--sans); fill: var(--ink); text-anchor: middle; }
+.keymap line { stroke: var(--ink); stroke-linecap: round; }
+.keymap circle { fill: var(--ink); }
+.facts { margin: 1rem 0 0; padding: 0; list-style: none; max-width: 38rem; }
+.facts li + li { margin-top: .375rem; }
+kbd { font: 600 .9375rem/1 var(--mono); background: var(--cap); border: 1px solid var(--edge); border-bottom-width: 3px; border-radius: .25rem; padding: .15rem .4rem; }
+
+/* Secrets */
+.secret { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .25rem .875rem; }
+.secret + .secret { margin-top: 1.25rem; }
+.secret .sv { font-family: var(--mono); font-variant-ligatures: none; }
+.secret .hint { grid-column: 2; min-height: 0; }
+.blind { position: relative; background: var(--cap); border: 1px solid var(--soft); border-radius: .5rem; min-height: 4rem; padding: 1rem; margin-top: 1rem; display: flex; align-items: center; overflow: hidden; }
+.blind:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; }
+#dots { font: 1.5rem/1 var(--mono); letter-spacing: .15em; overflow-wrap: anywhere; min-height: 1em; }
+#check { margin-top: .5rem; margin-bottom: .5rem; }
+.pips { display: flex; gap: .375rem; }
+.pips i { width: 1.25rem; height: 1.25rem; border: 2px solid var(--ink); border-radius: .25rem; }
+.pips i.on { background: var(--ink); }
+
+@media (max-width: 36rem) {
+  main { padding-top: 1.25rem; }
+  .levels, .setup, .secret { grid-template-columns: minmax(0, 1fr); }
+  .secret .hint { grid-column: 1; }
+  button.big { width: 100%; }
+}
+</style>
+</head>
+<body>
+<main>
+
+<section id="home">
+  <h1>Bearings</h1>
+  <p class="lede">New keyboard under your hands? Type for a few minutes and see where your fingers are landing.</p>
+
+  <fieldset class="block">
+    <legend>What to type, easiest first</legend>
+    <div class="levels" id="levels"></div>
+  </fieldset>
+
+  <div class="block setup">
+    <fieldset>
+      <legend>Minutes</legend>
+      <div class="mins" id="mins"></div>
+    </fieldset>
+    <div>
+      <label class="label" for="kb">Keyboard name (optional)</label>
+      <input type="text" id="kb" list="kbs" maxlength="40" autocomplete="off" placeholder="Work ThinkPad">
+      <datalist id="kbs"></datalist>
+    </div>
+  </div>
+
+  <div class="block row">
+    <button class="enter big" id="start">Start typing</button>
+    <span class="hint">The clock waits for your first key.</span>
+  </div>
+
+  <div class="aside">
+    <div class="row">
+      <div>
+        <h3>Practice a password</h3>
+        <p class="hint">Enter it once, then type it blind until your fingers know it. It never leaves this tab and is never saved.</p>
+      </div>
+      <button id="toSecrets">Practice a password</button>
+    </div>
+  </div>
+
+  <div class="aside" id="history" hidden>
+    <table>
+      <caption id="histCap"></caption>
+      <thead><tr><th scope="col">Keyboard</th><th scope="col">Rounds</th><th scope="col">Latest</th><th scope="col">Best</th><th scope="col">Accuracy</th></tr></thead>
+      <tbody id="histBody"></tbody>
+    </table>
+    <button class="plain" id="clear">Clear all history</button>
+  </div>
+</section>
+
+<section id="play" hidden>
+  <div class="bar">
+    <time id="clock"></time>
+    <span class="grow" id="what"></span>
+    <button id="end">End round</button>
+  </div>
+  <div class="track" aria-hidden="true"><i id="fill"></i></div>
+  <div class="sheet">
+    <div id="line" aria-hidden="true"></div>
+    <textarea class="catcher" id="ta" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" data-gramm="false"></textarea>
+  </div>
+  <p class="notice" id="notice" role="status"></p>
+  <p id="next" aria-hidden="true"></p>
+</section>
+
+<section id="results" hidden>
+  <h2 id="score" tabindex="-1"></h2>
+  <ul class="facts" id="facts"></ul>
+  <div class="block row" id="after"></div>
+  <div class="block" id="mapWrap">
+    <h3>Where your misses landed</h3>
+    <p class="hint">Each line runs from the key you wanted to the key you hit. Thicker lines and darker red mean more misses. Positions assume a US QWERTY layout.</p>
+    <div id="map"></div>
+  </div>
+</section>
+
+<section id="secretSetup" hidden>
+  <h2 tabindex="-1">Enter what you want to learn</h2>
+  <p class="lede">This is the only time it will be readable on screen, so check nobody is looking. Once you start, it stays hidden.</p>
+  <div class="block" id="rows"></div>
+  <button class="plain" id="addRow">Add another</button>
+  <p class="notice" id="setupNotice" role="alert"></p>
+  <div class="row">
+    <button class="enter big" id="hide">Hide it and start</button>
+    <button class="plain" id="setupBack">Back</button>
+  </div>
+  <p class="hint block">Kept in this tab's memory only. It is erased when you finish, go back, or close the tab.</p>
+</section>
+
+<section id="blindPlay" hidden>
+  <div class="bar">
+    <span class="grow" id="secretCount"></span>
+    <button id="secretEnd">Finish</button>
+  </div>
+  <div class="block row">
+    <h2 id="secretName"></h2>
+    <div class="pips" id="pips" role="img"></div>
+  </div>
+  <div class="blind">
+    <span id="dots" aria-hidden="true"></span>
+    <input type="password" class="catcher" id="pw" autocomplete="one-time-code" autocorrect="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" data-1p-ignore data-lpignore="true" data-bwignore data-form-type="other">
+  </div>
+  <p class="notice" id="secretNotice" role="status"></p>
+  <div class="row">
+    <button class="enter" id="check">Check</button>
+    <button class="plain" id="stuck">I forgot it, let me enter it again</button>
+  </div>
+</section>
+
+<section id="secretResults" hidden>
+  <h2 id="secretScore" tabindex="-1"></h2>
+  <div class="block">
+    <table>
+      <thead><tr><th scope="col">Secret</th><th scope="col">Correct</th><th scope="col">First time</th><th scope="col">Latest time</th></tr></thead>
+      <tbody id="secretBody"></tbody>
+    </table>
+  </div>
+  <div class="block row">
+    <button class="enter" id="secretDone">Erase and finish</button>
+    <button id="secretAgain">Practice again</button>
+  </div>
+</section>
+
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+/* ---------- Text ---------- */
+const SENTENCES = `The committee will review the revised proposal at 9:30 on Thursday morning.
+Please confirm that all 24 sensors were calibrated before the trial began.
+Each request must include a valid token; otherwise, the server returns a 401 error.
+The report, which was published in March, describes the method in considerable detail.
+Restart the router, wait 60 seconds, and then check the status light.
+We recommend that the valve be inspected every 500 hours of continuous operation.
+The function accepts two arguments: a file path and an optional timeout in seconds.
+Dr. Okafor has kindly agreed to chair the opening session in Zurich.
+Water expands by roughly 9% when it freezes, which is why exposed pipes may burst.
+If the backup fails, the system retries three times and then notifies the administrator.
+The contract shall remain in force until either party gives 30 days' written notice.
+A hash function maps input of any size to an output of fixed length.
+Kindly forward the signed copies to the finance department by Friday, 12 June.
+The bridge was designed to carry 40 tons, with a safety factor of 2.5.
+Encryption protects data in transit, but it does not protect a careless password.
+According to the survey, 7 out of 10 respondents preferred the quieter model.
+Set the multimeter to DC voltage before you connect the red and black probes.
+The museum's archive holds 18,000 photographs, most of which have never been exhibited.
+An index speeds up queries; however, it also slows down every write to the table.
+The author acknowledges the generous support of the Quigley Foundation.
+Latency below 100 ms feels instantaneous to most people.
+Turn the adjustment screw clockwise (no more than half a turn) and measure again.
+The jury expects to deliver its verdict before the end of the week.
+A compiler translates source code into instructions that a processor can execute.
+The laboratory stores its samples at -80 degrees in a monitored freezer.
+Your application has been received and will be assessed within 15 working days.
+The telescope's primary mirror measures 6.5 meters across and weighs very little.
+Version 4.2 fixes a memory leak that affected long-running processes.
+Passengers are requested to keep their belongings with them at all times.
+Copper conducts electricity well, yet aluminum is lighter and considerably cheaper.
+The board approved the budget by a vote of 8 to 3, with one abstention.
+To reproduce the issue, open two windows and resize both at once.
+The satellite completes one orbit every 92 minutes at an altitude of 420 km.
+Any modification to the equipment will void the manufacturer's warranty.
+The query returned 1,056 rows, although only 37 of them were unique.
+Professor Vance asked, "Which variable did you hold constant?"
+Vaccines train the immune system to recognize a pathogen before exposure occurs.
+All visitors must sign the register, wear a badge, and follow the marked route.
+The cache is cleared at midnight, so the first request each day is slower.
+Jet engines compress incoming air, mix it with fuel, and ignite the mixture.
+The minutes of the previous meeting were read, corrected, and approved.
+Use a relative path (such as ../images/logo.png) when the folder may be moved.
+Lithium cells should be stored at about 50% charge in a cool, dry place.
+The standard defines three classes: A, B, and C; only class A permits outdoor use.
+Her thesis examines trade between Genoa and Alexandria from 1290 to 1345.
+Quantum computers use qubits, which can represent a blend of 0 and 1.
+Once the form is complete, select "Submit" and keep the reference number.
+The algorithm sorts the list in place and requires no additional memory.`.split('\n');
+
+const WORDS = `about above across action active adjust advice agree almost alone amount angle answer apply area arrive autumn balance basic battery become before begin belong better between beyond board borrow bottle bottom branch bridge bright bring broken browse budget buffer build button cable camera carbon careful carry castle center chance change check choose circle clean clever climb clock cloud collar column common copper corner cotton count create crisp cubic custom cycle damage decide deep degree deliver design device different direct double dozen draft drive during early easy edge effort eight either energy engine enough equal escape evening event every exact example expand extra fabric factor family favor figure filter finger finish fixed flavor flight follow forget format forward fresh friend frozen future galaxy garden gather gentle glass global golden graph gravity green ground group guide habit handle happen harbor hazard heavy height hidden hockey honest humble hundred image index inside invent island jacket jigsaw jockey join journal journey judge jumble jungle junior just keyboard kitchen kiwi knock know ladder large later launch layer learn level light linear liquid little local logic lucky magic major margin market matrix matter maximum measure medium memory method middle minor minute mixture moment motion motor mouse narrow native nearby network never night noise normal number object ocean offer office often opaque open option orange orbit order oxygen packet paper parcel pattern people perfect phone piano pixel planet plaza pocket point polite power prefix pretty prize process proof puzzle quality quartz query quest queue quick quiet quilt quite quiz quota quote radio random rapid reach reason record reduce relax remote repair result rhythm river robot rocket rough round route safety sample scale schedule science screen search second select sequel shadow shape sharp shelf shift signal silver simple single sketch smooth socket solid sound source space speed spiral square stable station steady stream strong studio subway summer supply surface switch symbol system table target teach tempo theory thick think thread ticket timber together topic touch tower track travel trophy tunnel twelve typical umbrella under unique update upper usual vacuum valley value vapor vault vector velvet verify version view village violin vision visit vivid voice volume voyage walnut watch water weather weekly weight whale wheel where whole width window winter wisdom wonder world would wrist wrong yellow yesterday yield young zebra zenith zero zigzag zinc zipper zone`.split(' ');
+
+const PHRASES = `as soon as possible|by the way|once in a while|off the record|under the hood|back to square one|a rough estimate|quite a few|in the long run|out of the blue|just in case|on the other hand|over the weekend|a quick question|piece of cake|the next exit|very much alive|fix the bug|save and close|jump the queue|half past six|zero in on|keep in touch|for the time being|against the clock|box of pencils|give it a try|black coffee|size of the prize|make room for|pull the plug|work in progress|mind the gap|every now and then|low battery|voice of reason`.split('|');
+
+/* l, I and O are left out: they are too easily misread as 1 and 0. */
+const ALNUM = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ0123456789';
+const SYMS = '!@#$%^&*()-_=+[]{};:\'",.<>/?\\|`~';
+
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const deck = src => { let d = []; return () => (d.length ? d : d = shuffle(src)).pop(); };
+const fillLine = (next, max) => { const out = []; let n = 0; while (n < max) { const w = next(); out.push(w); n += w.length + 1; } return out.join(' '); };
+const chunk = make => Array.from({ length: 4 + Math.floor(Math.random() * 3) }, make).join('');
+
+const LEVELS = [
+  { name: 'Sentences', sample: 'The report is due at 9:30.', gen: () => deck(SENTENCES) },
+  { name: 'Words and phrases', sample: 'quartz river back to square one', gen: () => { const w = deck(WORDS), p = deck(PHRASES); return () => fillLine(() => Math.random() < .25 ? p() : w(), 46); } },
+  { name: 'Letters and numbers', sample: 'k7Qx 2mPdv 9RtB', gen: () => () => fillLine(() => chunk(() => pick(ALNUM)), 30) },
+  { name: 'Letters, numbers, symbols', sample: 'f@7K] {2nV; %xR9', gen: () => () => fillLine(() => chunk(() => Math.random() < .3 ? pick(SYMS) : pick(ALNUM)), 26) },
+];
+
+function drillGen(chars) {
+  const near = 'asdfjkeriohnt', next = deck(chars);
+  return () => fillLine(() => {
+    const c = next(), low = c.toLowerCase();
+    if (/[a-z]/.test(c)) { const ws = WORDS.filter(w => w.includes(c)); if (ws.length && Math.random() < .8) return pick(ws); }
+    if (/[A-Z]/.test(c)) { const ws = WORDS.filter(w => w[0] === low); if (ws.length) { const w = pick(ws); return c + w.slice(1); } }
+    return pick(near) + c + pick(near) + c;
+  }, 42);
+}
+
+/* Tablets like to swap in typographic characters. Treat them as the plain key. */
+const plain = s => s.replace(/[\u2018\u2019\u201B]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/[\u2013\u2014]/g, '-').replace(/\u00A0/g, ' ').replace(/\u2026/g, '.');
+
+/* ---------- Saved rounds and preferences ---------- */
+const STORE = 'bearings.v1';
+let db = { prefs: {}, rounds: [] };
+try { const d = JSON.parse(localStorage.getItem(STORE)); if (d && Array.isArray(d.rounds)) db = { prefs: d.prefs || {}, rounds: d.rounds }; } catch { /* storage unavailable */ }
+const save = () => { try { localStorage.setItem(STORE, JSON.stringify(db)); } catch { /* play on without history */ } };
+const prefs = { mins: 3, kb: '', ...db.prefs, level: 0 }; // every visit starts on sentences
+const MINS = [1, 2, 3, 5];
+if (!MINS.includes(prefs.mins)) prefs.mins = 3;
+const savePrefs = () => { db.prefs = prefs; save(); };
+const kbName = k => k || 'Unnamed keyboard';
+
+/* ---------- Screens ---------- */
+const SCREENS = ['home', 'play', 'results', 'secretSetup', 'blindPlay', 'secretResults'];
+function show(id) { for (const s of SCREENS) $(s).hidden = s !== id; scrollTo(0, 0); }
+const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids); return n; };
+
+function radio(group, value, checked, onpick, ...content) {
+  const i = el('input', { type: 'radio', name: group, value, checked });
+  i.addEventListener('change', onpick);
+  return el('label', { className: 'opt' }, i, el('span', { className: 'cap' }, ...content));
+}
+function home() {
+  $('levels').replaceChildren(...LEVELS.map((l, i) => radio('level', i, i === prefs.level, () => { prefs.level = i; savePrefs(); history_(); },
+    el('strong', { textContent: l.name }), el('code', { textContent: l.sample }))));
+  $('mins').replaceChildren(...MINS.map(m => radio('mins', m, m === prefs.mins, () => { prefs.mins = m; savePrefs(); }, String(m))));
+  $('kb').value = prefs.kb;
+  $('kbs').replaceChildren(...[...new Set(db.rounds.map(r => r.kb))].filter(Boolean).map(k => el('option', { value: k })));
+  history_();
+  show('home');
+  $('start').focus({ preventScroll: true });
+}
+function history_() {
+  const rounds = db.rounds.filter(r => r.level === prefs.level), by = new Map();
+  for (const r of rounds) by.set(r.kb, [...(by.get(r.kb) || []), r]);
+  $('history').hidden = !db.rounds.length;
+  $('histCap').textContent = `${LEVELS[prefs.level].name}: ${rounds.length ? 'your keyboards, in words per minute' : 'no rounds yet'}`;
+  $('histCap').parentElement.tHead.hidden = !rounds.length;
+  $('histBody').replaceChildren(...[...by].map(([k, rs]) => {
+    const last = rs[rs.length - 1];
+    return el('tr', {}, ...[kbName(k), rs.length, last.wpm, Math.max(...rs.map(r => r.wpm)), last.acc + '%'].map(t => el('td', { textContent: t })));
+  }));
+}
+$('kb').addEventListener('input', e => { prefs.kb = e.target.value.trim(); savePrefs(); });
+$('kb').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) startRound(); });
+$('start').addEventListener('click', () => startRound());
+$('clear').addEventListener('click', () => { if (confirm('Clear the history for every keyboard?')) { db.rounds = []; save(); home(); } });
+
+/* ---------- A round ---------- */
+const ta = $('ta');
+let R = null;
+
+function startRound(drill) {
+  const gen = drill ? drillGen(drill) : LEVELS[prefs.level].gen();
+  R = {
+    drill, gen, level: prefs.level, kb: prefs.kb, limit: (drill ? 1 : prefs.mins) * 60000,
+    target: gen() + '\n', upcoming: gen(), typed: '',
+    spent: 0, mark: 0, running: false, lastKey: 0, timer: setInterval(tick, 100),
+    keys: 0, hits: 0, banked: 0, seen: {}, miss: {}, pairs: [], lat: {}, log: [],
+  };
+  $('what').textContent = drill ? 'Drill: your tricky keys' : LEVELS[prefs.level].name;
+  ta.value = '';
+  show('play');
+  notice('Type the line, then press Enter.');
+  newLine(); tick();
+  ta.focus({ preventScroll: true }); // same gesture as the tap, so tablets raise their keyboard
+}
+const spent = () => R.spent + (R.running ? performance.now() - R.mark : 0);
+function pause() { if (R && R.running) { R.spent = spent(); R.running = false; R.lastKey = 0; } }
+function tick() {
+  if (!R) return;
+  const left = Math.max(0, R.limit - spent()), s = Math.ceil(left / 1000);
+  $('clock').textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  $('fill').style.transform = `scaleX(${1 - left / R.limit})`;
+  if (!left) finish();
+}
+function notice(t) { if ($('notice').textContent !== t) $('notice').textContent = t; }
+
+function newLine() {
+  $('line').replaceChildren(...[...R.target].map(c => el('span', c === '\n' ? { textContent: '⏎', className: 'ret' } : { textContent: c })));
+  $('next').textContent = R.upcoming;
+  ta.setAttribute('aria-label', 'Type this, then press Enter: ' + R.target.trim());
+  paint();
+}
+function paint() {
+  const spans = $('line').children, { typed, target } = R;
+  for (let i = 0; i < spans.length; i++) {
+    const c = i < typed.length ? (typed[i] === target[i] ? 'done' : 'bad') : i === typed.length ? 'at' : '';
+    const full = (target[i] === '\n' ? 'ret ' : '') + c;
+    if (spans[i].className !== full) spans[i].className = full;
+  }
+}
+
+/* Reads the field's value instead of keydown events, because on-screen keyboards
+   often report no usable key and may insert several characters at once. */
+ta.addEventListener('input', e => {
+  if (!R) return;
+  const now = performance.now();
+  if (!R.running) { R.running = true; R.mark = now; notice(''); }
+  const v = plain(ta.value), { target } = R;
+  let p = 0;
+  while (p < v.length && p < R.typed.length && v[p] === R.typed[p]) p++;
+  const added = v.length - p;
+  for (let i = p; i < v.length; i++) grade(i, v, added === 1 && R.lastKey ? now - R.lastKey : 0);
+  R.lastKey = now;
+  R.typed = v;
+  if (v.endsWith('\n') && v.length >= target.length - 3) {
+    R.banked += matches();
+    R.target = R.upcoming + '\n'; R.upcoming = R.gen(); R.typed = ''; ta.value = '';
+    newLine();
+    return;
+  }
+  if (v.length > target.length && !e.isComposing) ta.value = R.typed = v.slice(0, target.length);
+  paint();
+});
+const matches = () => { let n = 0; for (let i = 0; i < R.typed.length; i++) if (R.typed[i] === R.target[i]) n++; return n; };
+
+function grade(i, v, gap) {
+  const want = R.target[i], got = v[i], ok = want === got;
+  R.keys++;
+  if (ok) { R.hits++; R.log.push(spent()); }
+  // After one slip the rest of a run is usually just offset, so it says nothing about key position.
+  if (want === undefined || (i && v[i - 1] !== R.target[i - 1])) return;
+  R.seen[want] = (R.seen[want] || 0) + 1;
+  if (ok) { if (gap && gap < 2000) (R.lat[base(want)] ||= []).push(gap); return; }
+  R.miss[want] = (R.miss[want] || 0) + 1;
+  if (got !== R.target[i + 1]) R.pairs.push([want, got]); // a skipped letter is not a misplaced finger
+}
+
+const noPaste = e => e.preventDefault();
+for (const f of [ta, $('pw')]) { f.addEventListener('paste', noPaste); f.addEventListener('drop', noPaste); }
+const toEnd = f => { const n = f.value.length; f.setSelectionRange(n, n); };
+for (const f of [ta, $('pw')]) {
+  f.addEventListener('click', () => toEnd(f));
+  f.addEventListener('keydown', e => { if (/^(Arrow|Home|End|Page)/.test(e.key)) e.preventDefault(); });
+}
+const capsOn = e => e.getModifierState && e.getModifierState('CapsLock');
+ta.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { e.preventDefault(); endRound(); return; }
+  if (!e.isComposing && e.key.length === 1) {
+    if (capsOn(e)) setTimeout(() => notice('Caps Lock is on.'));
+    else if ($('notice').textContent === 'Caps Lock is on.') notice('');
+  }
+});
+ta.addEventListener('blur', () => { if (R && !$('play').hidden) { pause(); notice('Paused. Select the text to carry on.'); } });
+ta.addEventListener('focus', () => { if (R && $('notice').textContent.startsWith('Paused')) notice('The clock restarts when you type.'); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+$('end').addEventListener('click', endRound);
+
+function endRound() { if (!R) return; if (spent() < 5000) { stop(); home(); } else finish(); }
+function stop() { clearInterval(R.timer); const r = R; R = null; ta.value = ''; return r; }
+
+/* ---------- Key positions, in key widths, US QWERTY ---------- */
+const KEYS = {}, SHIFTED = {};
+[['`1234567890-=', '~!@#$%^&*()_+', 0], ['qwertyuiop[]\\', 'QWERTYUIOP{}|', 1.5], ["asdfghjkl;'", 'ASDFGHJKL:"', 1.75], ['zxcvbnm,./', 'ZXCVBNM<>?', 2.25]]
+  .forEach(([lo, hi, x], y) => [...lo].forEach((c, i) => { KEYS[c] = { x: x + i, y, w: c === '\\' ? 1.5 : 1 }; SHIFTED[hi[i]] = c; }));
+KEYS[' '] = { x: 3.75, y: 4, w: 6.25, name: 'space' };
+KEYS['\n'] = { x: 12.75, y: 2, w: 2.25, name: 'enter' };
+const base = c => SHIFTED[c] || c;
+const mid = k => [k.x + k.w / 2, k.y + .5];
+const keyLabel = c => KEYS[c]?.name || (/[a-z]/.test(c) ? c.toUpperCase() : c);
+
+function drift(pairs) {
+  const vs = [];
+  for (const [a, b] of pairs) {
+    const ka = base(a), kb = base(b);
+    if (ka === kb || ka === ' ' || kb === ' ' || ka === '\n' || kb === '\n' || !KEYS[ka] || !KEYS[kb]) continue;
+    const [ax, ay] = mid(KEYS[ka]), [bx, by] = mid(KEYS[kb]), dx = bx - ax, dy = by - ay;
+    if (Math.hypot(dx, dy) < 1.6) vs.push({ dx, dy, left: '`12345qwertasdfgzxcvb'.includes(ka) });
+  }
+  return vs;
+}
+function lean(vs) {
+  if (vs.length < 3) return '';
+  const x = vs.reduce((s, v) => s + v.dx, 0) / vs.length, y = vs.reduce((s, v) => s + v.dy, 0) / vs.length;
+  if (Math.hypot(x, y) < .4) return 'even';
+  return Math.abs(x) >= Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'low' : 'high');
+}
+const ADVICE = {
+  right: ['to the right', 'a little to the left'], left: ['to the left', 'a little to the right'],
+  low: ['too low', 'up, toward the number row'], high: ['too high', 'down, toward the space bar'],
+};
+function driftFacts(pairs) {
+  const vs = drift(pairs), L = lean(vs.filter(v => v.left)), Rr = lean(vs.filter(v => !v.left));
+  const say = (who, d) => `${who} is landing ${ADVICE[d][0]}. Try moving it ${ADVICE[d][1]}.`;
+  if (ADVICE[L] && L === Rr) return [`Both hands are landing ${ADVICE[L][0]}. Try moving them ${ADVICE[L][1]}.`];
+  const out = [];
+  if (ADVICE[L]) out.push(say('Your left hand', L));
+  if (ADVICE[Rr]) out.push(say('Your right hand', Rr));
+  if (!out.length && vs.length >= 5) out.push('Your near misses scatter in every direction, so your hands are in the right place.');
+  return out;
+}
+
+function drawMap(r) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const s = (t, a, txt) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); if (txt) n.textContent = txt; return n; };
+  const svg = s('svg', { viewBox: '-.05 -.05 15.1 5.1', class: 'keymap', role: 'img' });
+  const miss = {}, seen = {};
+  for (const c in r.miss) miss[base(c)] = (miss[base(c)] || 0) + r.miss[c];
+  for (const c in r.seen) seen[base(c)] = (seen[base(c)] || 0) + r.seen[c];
+  for (const c in KEYS) {
+    const k = KEYS[c], box = { x: k.x + .05, y: k.y + .05, width: k.w - .1, height: .9, rx: .12 };
+    svg.append(s('rect', box));
+    if (miss[c]) svg.append(s('rect', { ...box, class: 'hot', opacity: (.2 + .5 * Math.min(1, miss[c] / seen[c] * 2)).toFixed(2) }));
+    svg.append(s('text', { x: k.x + k.w / 2, y: k.y + .5 }, keyLabel(c)));
+  }
+  // One line per pair of keys, thicker when repeated, drawn below the legends so they stay readable.
+  const routes = new Map();
+  for (const [a, b] of r.pairs) {
+    const A = KEYS[base(a)], B = KEYS[base(b)];
+    if (!A || !B || A === B) continue;
+    const id = base(a) + base(b), route = routes.get(id) || { A, B, n: 0 };
+    route.n++; routes.set(id, route);
+  }
+  for (const { A, B, n } of routes.values()) {
+    const w = Math.min(.14, .03 + .02 * n), [x1] = mid(A), [x2] = mid(B), y1 = A.y + .76, y2 = B.y + .76;
+    svg.append(s('line', { x1: x1 + .12, y1, x2: x2 - .12, y2, 'stroke-width': w }), s('circle', { cx: x2 - .12, cy: y2, r: .05 + w / 2 }));
+  }
+  const worst = Object.keys(miss).sort((a, b) => miss[b] - miss[a]).slice(0, 5).map(c => `${keyLabel(c)} ${miss[c]}`);
+  svg.setAttribute('aria-label', 'Keyboard map of misses. Most missed: ' + worst.join(', '));
+  $('map').replaceChildren(svg);
+}
+
+/* ---------- Results ---------- */
+function finish() {
+  R.spent = Math.min(spent(), R.limit); R.running = false;
+  R.banked += matches();
+  const r = stop(), min = r.spent / 60000;
+  const wpm = Math.round(r.banked / 5 / min), acc = r.keys ? Math.floor(r.hits / r.keys * 100) : 0;
+  const facts = [];
+
+  if (!r.drill) {
+    const past = db.rounds.filter(x => x.level === r.level), same = past.filter(x => x.kb === r.kb), last = same[same.length - 1];
+    if (last) {
+      const d = wpm - last.wpm;
+      facts.push(d ? `${Math.abs(d)} wpm ${d > 0 ? 'faster' : 'slower'} than your last round on this keyboard.` : 'The same speed as your last round on this keyboard.');
+    }
+    const other = past.filter(x => x.kb !== r.kb).sort((a, b) => b.wpm - a.wpm)[0];
+    if (other) facts.push(`Your best on ${kbName(other.kb)} is ${other.wpm} wpm.`);
+    if (r.spent >= 15000) {
+      db.rounds.push({ t: Date.now(), kb: r.kb, level: r.level, wpm, acc });
+      db.rounds = db.rounds.slice(-300);
+      save();
+    }
+  }
+  if (r.spent >= 45000) {
+    const third = r.spent / 3, rate = (a, b) => Math.round(r.log.filter(t => t >= a && t < b).length / 5 / (third / 60000));
+    facts.push(`You started at ${rate(0, third)} wpm and finished at ${rate(2 * third, Infinity)}.`);
+  }
+  facts.push(...driftFacts(r.pairs));
+
+  const all = Object.values(r.lat).flat(), mean = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const slow = Object.keys(r.lat).filter(k => KEYS[k] && !KEYS[k].name && r.lat[k].length >= 3 && mean(r.lat[k]) > 1.35 * mean(all))
+    .sort((a, b) => mean(r.lat[b]) - mean(r.lat[a])).slice(0, 4);
+  const missed = Object.keys(r.miss).filter(c => KEYS[base(c)] && !KEYS[base(c)].name).sort((a, b) => r.miss[b] - r.miss[a]);
+  const weak = [...new Set([...missed.slice(0, 5), ...slow])].slice(0, 6);
+
+  $('score').textContent = `${wpm} words per minute, ${acc}% accurate`;
+  const items = facts.map(f => el('li', { textContent: f }));
+  const keyList = (lead, ks) => el('li', {}, lead, ...ks.flatMap(k => [' ', el('kbd', { textContent: keyLabel(k) })]));
+  if (missed.length) items.push(keyList('Most missed:', missed.slice(0, 5)));
+  if (slow.length) items.push(keyList('Slowest to find:', slow));
+  $('facts').replaceChildren(...items);
+
+  const btn = (t, fn, cls = '') => { const b = el('button', { textContent: t, className: cls }); b.addEventListener('click', fn); return b; };
+  const up = !r.drill && acc >= 95 && LEVELS[r.level + 1], acts = [];
+  if (up) acts.push(btn(`Next level: ${up.name.toLowerCase()}`, () => { prefs.level = r.level + 1; savePrefs(); startRound(); }, 'enter'));
+  if (weak.length) acts.push(btn('Drill tricky keys for 1 minute', () => startRound(weak), up ? '' : 'enter'));
+  acts.push(btn(r.drill ? 'Full round' : 'Same again', () => startRound(), acts.length ? '' : 'enter'));
+  acts.push(btn('Change settings', home));
+  $('after').replaceChildren(...acts);
+
+  $('mapWrap').hidden = !Object.keys(r.miss).length;
+  if (!$('mapWrap').hidden) drawMap(r);
+  show('results');
+  $('score').focus({ preventScroll: true }); // the heading, so a stray Enter starts nothing
+}
+
+/* ---------- Secrets. Nothing here is ever stored, logged or drawn after setup. ---------- */
+const STREAK = 5, MAX_SECRETS = 5, MAX_MS = 5 * 60000;
+const pw = $('pw');
+const secretText = s => s.replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\u2014/g, '--').normalize('NFC');
+let S = null;
+
+function wipe() { S = null; pw.value = ''; $('dots').textContent = ''; $('rows').replaceChildren(); $('secretName').textContent = ''; $('secretBody').replaceChildren(); }
+function addRow() {
+  const n = $('rows').children.length + 1;
+  const attrs = { type: 'text', autocomplete: 'off', spellcheck: false };
+  const name = el('input', { ...attrs, className: 'sn', maxLength: 40, placeholder: `Secret ${n}` });
+  const val = el('input', { ...attrs, className: 'sv' });
+  for (const i of [name, val]) for (const [k, v] of [['autocorrect', 'off'], ['autocapitalize', 'none'], ['data-1p-ignore', ''], ['data-lpignore', 'true'], ['data-bwignore', ''], ['data-gramm', 'false']]) i.setAttribute(k, v);
+  const warn = el('p', { className: 'hint' });
+  val.addEventListener('input', () => { $('setupNotice').textContent = ''; warn.textContent = val.value !== val.value.trim() ? 'This starts or ends with a space. The space counts.' : ''; });
+  val.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) startSecrets(); });
+  $('rows').append(el('div', { className: 'secret' },
+    el('label', {}, el('span', { className: 'label', textContent: 'Name (optional)' }), name),
+    el('label', {}, el('span', { className: 'label', textContent: 'Password or secret' }), val), warn));
+  $('addRow').hidden = n >= MAX_SECRETS;
+  return val;
+}
+function setupSecrets() { wipe(); $('setupNotice').textContent = ''; show('secretSetup'); addRow().focus(); }
+function startSecrets() {
+  const items = [...$('rows').children].map((row, i) => ({
+    name: row.querySelector('.sn').value.trim() || `Secret ${i + 1}`, secret: secretText(row.querySelector('.sv').value),
+  })).filter(x => x.secret);
+  if (!items.length) { $('setupNotice').textContent = 'Enter a password or secret first.'; $('rows').querySelector('.sv').focus(); return; }
+  $('rows').replaceChildren(); // the readable copy is gone from the page from here on
+  beginBlind(items);
+}
+function beginBlind(items) {
+  S = { items: items.map(x => ({ ...x, tries: 0, right: 0, streak: 0, times: [] })), cur: 0, began: 0, t0: 0 };
+  show('blindPlay');
+  say('Type it, then press Enter.');
+  nextSecret(0);
+}
+const say = t => { $('secretNotice').textContent = t; };
+function nextSecret(i) {
+  S.cur = i; S.t0 = 0; pw.value = ''; $('dots').textContent = '';
+  const it = S.items[i];
+  $('secretName').textContent = it.name;
+  pw.setAttribute('aria-label', `Type ${it.name}, hidden`);
+  $('secretCount').textContent = `Goal: ${STREAK} in a row` + (S.items.length > 1 ? ` for each of ${S.items.length}` : '');
+  $('pips').replaceChildren(...Array.from({ length: STREAK }, (_, k) => el('i', { className: k < it.streak ? 'on' : '' })));
+  $('pips').setAttribute('aria-label', `${it.streak} of ${STREAK} in a row`);
+  pw.focus({ preventScroll: true });
+}
+pw.addEventListener('input', () => {
+  if (!S) return;
+  const now = performance.now();
+  S.began ||= now; S.t0 ||= now;
+  $('dots').textContent = '•'.repeat([...pw.value].length);
+});
+pw.addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); check(); }
+  else if (e.key === 'Escape') { e.preventDefault(); endSecrets(); }
+  else if (e.key.length === 1) { if (capsOn(e)) say('Caps Lock is on.'); else if ($('secretNotice').textContent === 'Caps Lock is on.') say(''); }
+});
+function check() {
+  if (!S || !pw.value) { pw.focus(); return; }
+  const it = S.items[S.cur], got = [...secretText(pw.value)], want = [...it.secret], now = performance.now();
+  it.tries++;
+  let i = 0;
+  while (i < got.length && i < want.length && got[i] === want[i]) i++;
+  if (i === got.length && i === want.length) {
+    it.right++; it.streak++; it.times.push(now - S.t0);
+    const left = S.items.map((x, k) => k).filter(k => S.items[k].streak < STREAK);
+    if (!left.length || now - S.began > MAX_MS) { endSecrets(); return; }
+    const others = left.filter(k => k !== S.cur);
+    say(`Correct. ${it.name}: ${it.streak} in a row.`);
+    nextSecret(others.length ? pick(others) : left[0]);
+    return;
+  }
+  it.streak = 0;
+  say(i === got.length ? 'Right so far, but it stopped early. Try again.'
+    : i === want.length ? 'Right, then extra characters at the end. Try again.'
+    : `Not a match. The first slip was at character ${i + 1}. Try again.`);
+  if (now - S.began > MAX_MS) { endSecrets(); return; }
+  nextSecret(S.cur);
+}
+function endSecrets() {
+  pw.value = ''; $('dots').textContent = '';
+  if (!S || !S.items.some(x => x.tries)) { wipe(); home(); return; }
+  const done = S.items.filter(x => x.streak >= STREAK).length, n = S.items.length;
+  $('secretScore').textContent = done === n ? `Done: ${STREAK} in a row${n > 1 ? ' for every one' : ''}` : 'Good practice. Come back to it later today.';
+  const sec = t => t === undefined ? 'none' : (t / 1000).toFixed(1) + ' s';
+  $('secretBody').replaceChildren(...S.items.map(x => el('tr', {}, ...[x.name, `${x.right} of ${x.tries}`, sec(x.times[0]), sec(x.times[x.times.length - 1])].map(t => el('td', { textContent: t })))));
+  show('secretResults');
+  $('secretScore').focus({ preventScroll: true });
+}
+$('toSecrets').addEventListener('click', setupSecrets);
+$('addRow').addEventListener('click', () => addRow().closest('.secret').querySelector('.sn').focus());
+$('hide').addEventListener('click', startSecrets);
+$('setupBack').addEventListener('click', () => { wipe(); home(); });
+$('check').addEventListener('click', check);
+$('stuck').addEventListener('click', setupSecrets);
+$('secretEnd').addEventListener('click', endSecrets);
+$('secretDone').addEventListener('click', () => { wipe(); home(); });
+$('secretAgain').addEventListener('click', () => beginBlind(S.items));
+// Browsers can keep a closed page alive for the Back button, so erase on the way out.
+addEventListener('pagehide', () => { wipe(); if (R) stop(); });
+addEventListener('pageshow', e => { if (e.persisted) home(); });
+
+home();
+
+if (location.protocol.startsWith('http') && 'serviceWorker' in navigator) {
+  document.head.append(el('link', { rel: 'manifest', href: 'manifest.webmanifest' }));
+  navigator.serviceWorker.register('sw.js').catch(() => { /* still playable online */ });
+}
+</script>
+</body>
+</html>

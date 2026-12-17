@@ -1,0 +1,11 @@
+{
+  "name": "Bearings",
+  "short_name": "Bearings",
+  "description": "A short typing game for settling in to an unfamiliar keyboard.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#d8e3dd",
+  "theme_color": "#d8e3dd",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml" }]
+}
