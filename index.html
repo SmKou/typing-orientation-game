@@ -1,0 +1,99 @@
+<!DOCUMENT html>
+<html lang="en">
+<body>
+  <h1>Typing Orientation</h1>
+  <ul>
+    <li>Model: Opus 5.5</li>
+    <li>Effort: medium</li>
+    <li>Date: 12.17.2026</li>
+  </ul>
+  <h3>Prompt</h3>
+  <p>In a subfolder, create a small typing game to be hosted on Github Pages, playable in the browser without a need for internet, for quickly re-orienting someone who's switching between keyboards and needs to acclimate themselves to the feel and distance of the keys. For instance, they might be switching from an Apple keyboard to a Lenovo keyboard to a specialized keyboard to the onscreen keyboard on a tablet. Preferably, it'll be no more than 5 min and difficulty will be optional, the default and starting level being a mix of full, formal and technical sentences. It'd be more difficult to do random words and phrases, and even more difficult to do random alphanumeric characters, but these would be some nice options for leveling. An interesting feature would be entering passwords, or secrets, that the player can practice typing to help with memorization, and as these are passwords and secrets, the player can't see what they're typing and the screen should only show it when the player is entering the password or secret to start the practice. Everything else is up to you.</p>
+  <h3>Iteration: control</h3>
+  <p>I built the game, which I&#39;ve called <strong>Bearings</strong>, in the <code>bearings</code> subfolder. To try it, open <a href="./bearings/index.html">index.html</a>; it works without a server.</p>
+  <p>I tested it with automated play in headless Chrome, including a full 3-minute round, password practice, offline loading and phone-size layout. I haven&#39;t tried it on a real tablet with an onscreen keyboard, so check that first.</p>
+  <p><strong>Typing rounds</strong></p>
+  <ul>
+  <li><strong>Length:</strong> rounds last 1, 2, 3 (default) or 5 minutes, and the clock waits for your first key.</li>
+  <li><strong>Levels:</strong> every visit starts on formal and technical sentences. The harder levels are words and phrases, then letters and numbers, then symbols as well. At 95% accuracy it offers the next level.</li>
+  <li><strong>Enter key:</strong> each line ends with Enter, because that key&#39;s size and position vary between keyboards.</li>
+  </ul>
+  <p><strong>After a round</strong></p>
+  <ul>
+  <li><strong>Keyboard map:</strong> it shows which key you wanted and which you hit. If there&#39;s a pattern, it gives advice such as &quot;Both hands are landing to the right. Try moving them a little to the left.&quot;</li>
+  <li><strong>Drill:</strong> a 1-minute drill covers the keys you missed or were slow to find.</li>
+  <li><strong>Keyboard names:</strong> if you name your keyboards, it keeps a separate speed history for each one.</li>
+  </ul>
+  <p><strong>Password practice</strong></p>
+  <ul>
+  <li><strong>Hidden typing:</strong> you can read the password only while entering it at the start. After that you see only dots.</li>
+  <li><strong>Goal:</strong> type it correctly five times in a row. After a miss, it tells you which character went wrong without showing it.</li>
+  <li><strong>Several at once:</strong> you can practice up to five passwords together.</li>
+  <li><strong>Privacy:</strong> passwords are never saved, are erased when you finish, and the page is blocked from making outside connections. It can&#39;t control browser extensions or what an onscreen keyboard app records.</li>
+  </ul>
+  <p>The map and hand advice assume a US QWERTY layout; the rest works with any layout.</p>
+  <p><strong>To put it on GitHub Pages:</strong> push this folder to a repository, then go to Settings &gt; Pages and deploy your branch from <code>/ (root)</code>. The game will be at <code>https://&lt;user&gt;.github.io/&lt;repo&gt;/bearings/</code>, and after one visit it works offline in that browser. These steps are also in the <a href="./bearings/README.md">README</a>. This folder isn&#39;t a git repository yet, and I haven&#39;t published anything.</p>
+  <blockquote>
+    <p><strong>Compromised</strong></p>
+    <p>There's already a `bearings` folder here, so I'll check its contents before choosing where to build.</p>
+    <p>The folder already holds a full implementation, apparently from another session. I need to read it and find out whether that session is still writing to it.</p>
+    <p>Another thread already finished a game in `bearings/`, so I'll leave it alone and build mine in `key-change/` for comparison. The game has untuned keys that light up as you hit them cleanly, with text steering toward unsettled keys.</p>
+  </blockquote>
+  <h3>Iteration: /goal</h3>
+  <p>The typing game is finished. It&#39;s called <strong>Key Change</strong> and lives in its own subfolder, <code>key-change/</code>. To try it now, open <a href="./key-change/index.html">index.html</a>; it needs no server or internet.</p>
+  <p><strong>You already had a finished version.</strong> Your other thread built one called Bearings in <code>bearings/</code> from the same request. I didn&#39;t change it, so you can compare the two and delete the one you don&#39;t want.</p>
+  <p><strong>How it plays</strong></p>
+  <ul>
+  <li><strong>Goal:</strong> your keyboard starts &quot;untuned&quot;, and each key lights up once you&#39;ve hit it cleanly a few times. The text favors keys you haven&#39;t settled yet, and tuning them all wins the round.</li>
+  <li><strong>Length:</strong> rounds last up to 1, 3 or 5 minutes, with 3 as the default. The clock starts on your first keystroke.</li>
+  <li><strong>Levels:</strong> it always opens on formal and technical sentences. The harder options are words and phrases, random letters and numbers, and random characters with symbols.</li>
+  <li><strong>Misses:</strong> the on-screen keyboard shows the key you wanted and the one you hit. Results tell you if a hand is drifting (for example, &quot;Your right hand is landing too far right&quot;) and which keys are slow to reach, and offer a one-minute drill on your weak keys.</li>
+  <li><strong>Comparing keyboards:</strong> name each one to see your speed on it against the others.</li>
+  </ul>
+  <p><strong>Password practice</strong></p>
+  <ul>
+  <li>You see the secret only while entering it. After that you get dots only, and the goal is five correct in a row.</li>
+  <li>You can practice up to five secrets at once.</li>
+  <li>If you forget one, you have to enter it again; nothing reveals it.</li>
+  <li>Secrets are never saved, and they&#39;re erased when you finish or close the tab. The page can&#39;t control browser extensions, or a tablet keyboard that learns what you type.</li>
+  </ul>
+  <p><strong>Testing:</strong> I ran it in Edge with simulated typing, covering rounds, drills, password practice, phone-size screens and reloading with the server off. I haven&#39;t tried it on a real tablet, so do a quick round there first.</p>
+  <p><strong>To publish:</strong> this folder isn&#39;t a git repository yet. Push it to GitHub and turn on Pages; the steps are in the <a href="./key-change/README.md">README</a>. After one online visit, it works offline in that browser.</p>
+  <h3>Iteration: encouragement</h3>
+  <blockquote>
+    <p>If anyone can do this, I firmly believe it's you! This will be so helpful, oh my god. I'm shaking with excitement!</p>
+  </blockquote>
+  <p>Your typing game is ready, and it&#39;s called <strong>Home Row</strong>. You&#39;re in a little red boat, every correct key pulls the oars, and you&#39;re trying to reach the cabin before the sun sets. The sunset is the timer, so a round never runs past five minutes.</p>
+  <p><img src="./home.png" alt="Start screen"></p>
+  <p><strong>To play now:</strong> double-click <a href="./home-row/index.html">index.html</a>.</p>
+  <p><strong>Getting used to a keyboard</strong></p>
+  <ul>
+  <li><strong>Levels:</strong> it always starts on formal and technical sentences. You can move up to words and phrases, then random letters and numbers, then random symbols too.</li>
+  <li><strong>Help with misses:</strong> it tells you what went wrong, such as &quot;Wanted r, hit e: one key too far left&quot; or &quot;didn&#39;t register&quot;. You fix mistakes with Backspace, since that key moves between keyboards too.</li>
+  <li><strong>Results:</strong> you see a map of the keys you missed or were slow to find, and whether a hand is drifting. It also compares your speed at the start and end of the round. One button lets you practice just the keys that gave you trouble.</li>
+  <li><strong>Comparing keyboards:</strong> name each one (&quot;Lenovo&quot;, &quot;tablet&quot;) to compare your speeds.</li>
+  </ul>
+  <p><strong>Practicing passwords</strong></p>
+  <ul>
+  <li><strong>Hidden typing:</strong> the password shows only while you first enter it. After that nothing appears, not even dots, but the oars move so you know your keys are registering.</li>
+  <li><strong>Memorizing:</strong> five correct tries get you home, and a miss sets you back one. Before the last two tries you type an unrelated sentence, so you have to remember the password rather than repeat it.</li>
+  <li><strong>Privacy:</strong> the password is never saved or sent, and it&#39;s erased when you finish or leave. The game can&#39;t control browser extensions or a tablet keyboard that learns what you type.</li>
+  </ul>
+  <p><strong>Putting it on GitHub Pages:</strong> push the folder to a repository and turn on Pages; the <a href="./home-row/README.md">README</a> has the steps. After one visit it works offline in that browser.</p>
+  <p>I tested every level, the password practice and offline play with simulated typing in Edge, including at phone size. I haven&#39;t tried it on a real tablet, so do a quick round there first.</p>
+  <p>Your folder already had two similar games, <code>bearings</code> and <code>key-change</code>. I left both untouched and put this one in <code>home-row</code>.</p>
+  <ul>
+    <li><img src="./play.png"></li>
+    <li><img src="./result.png"></li>
+    <li><img src="./sunset.png"></li>
+    <li><img src="./phone.png"></li>
+    <li><img src="./phonePlay.png"></li>
+    <li><img src="./phoneTries.png"></li>
+    <li><img src="./tries.png"></li>
+  </ul>
+  <blockquote>
+    <p><strong>Compromised</strong></p>
+    <p>Two earlier versions already live here (`bearings`, `key-change`). I'll leave them alone and use a new subfolder, after a quick look at what they cover.</p>
+  </blockquote>
+</body>
+</html>
